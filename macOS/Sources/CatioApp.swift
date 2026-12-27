@@ -77,9 +77,9 @@ final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let alert = NSAlert(error:error)
             alert.runModal(); NSApp.terminate(nil); return
         }
-        status.button?.image=NSImage(systemSymbolName:"pawprint.fill",accessibilityDescription:"Catio")
-        if status.button?.image == nil { status.button?.title="Catio" }
-        status.button?.toolTip="Catio · 点击切换或还原光标"
+        status.button?.image=NSImage(systemSymbolName:"pawprint.fill",accessibilityDescription:"Purrsor")
+        if status.button?.image == nil { status.button?.title="Purrsor" }
+        status.button?.toolTip="Purrsor · 点击切换或还原光标"
         status.menu=menu
         configureMenu()
         startMonitoring()
@@ -97,7 +97,7 @@ final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let i=NSMenuItem(title:title,action:action,keyEquivalent:"")
             i.target=self; target.addItem(i); return i
         }
-        label=item("Catio",nil,menu)
+        label=item("Purrsor",nil,menu)
         item("打开控制面板…",#selector(openDashboard),menu).keyEquivalent=","
         let roleMenu=NSMenu()
         item("角色",nil,menu).submenu=roleMenu
@@ -198,10 +198,10 @@ final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func refreshMenu() {
         let name=settings.style.title
-        if !enabled { label.title="Catio · 已暂停" }
-        else if companion { label.title="Catio · \(name)跟随系统箭头" }
-        else if pointer.blocked { label.title="Catio · 暂用系统指针，正在重试" }
-        else { label.title="Catio · \(name)指针" }
+        if !enabled { label.title="Purrsor · 已暂停" }
+        else if companion { label.title="Purrsor · \(name)跟随系统箭头" }
+        else if pointer.blocked { label.title="Purrsor · 暂用系统指针，正在重试" }
+        else { label.title="Purrsor · \(name)指针" }
         switchItem.title=enabled ? "暂停并恢复系统光标" : "启用角色指针"
         loadItem.title=state.loading ? "停止加载" : "加载 4 秒"
         modeItem.state=companion ? .on : .off

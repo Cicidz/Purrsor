@@ -113,6 +113,7 @@ import MetalKit
         let renderer = try InkRenderer()
         let panel = DashboardWindow(settings: settings, renderer: renderer)
         let window = panel.window
+        precondition(window.title == "Purrsor 控制面板")
         let stage = panel.stage
         precondition(stage.colorspace?.name == CGColorSpace.sRGB)
         precondition(stage.avatars.count == CatioStyle.allCases.count)

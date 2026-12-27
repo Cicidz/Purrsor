@@ -12,7 +12,7 @@ private final class TestPointer: CursorBackend {
     // Construct AVAudioPlayer with known bytes, without preparing or playing.
     private static func checkLocalSounds(in root: URL) throws {
         typealias Cue = CatioAudio.Cue
-        let app = root.appendingPathComponent("Catio.app", isDirectory: true)
+        let app = root.appendingPathComponent("Purrsor.app", isDirectory: true)
         let directory = CatioSoundLibrary.directory(beside: app)
         precondition(directory.path == root.path + "/CatioSounds")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

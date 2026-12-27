@@ -85,7 +85,7 @@ final class DashboardWindow: NSObject, NSWindowDelegate {
     init(settings: CursorSettings, renderer: InkRenderer) {
         stage = PreviewStage(renderer: renderer)
         super.init()
-        window.title = "Catio 控制面板"
+        window.title = "Purrsor 控制面板"
         window.isReleasedWhenClosed = false
         window.delegate = self
         let panel = Dashboard(settings: settings, stage: stage)
