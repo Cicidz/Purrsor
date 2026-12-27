@@ -14,6 +14,7 @@ if [[ "${1:-}" == test ]]; then
 fi
 swiftc "${flags[@]}" -O "${shared[@]}" "${sources[@]}" -o Local/Build/Purrsor
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp macOS/Resources/Sleep.wav "$app/Contents/Resources/Sleep.wav"
 cp macOS/Info.plist "$app/Contents/"
 cp Local/Build/Purrsor "$app/Contents/MacOS/"
 if [[ -f docs/Cat.png ]]; then

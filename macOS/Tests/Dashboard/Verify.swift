@@ -14,6 +14,10 @@ import MetalKit
             print("PASS persisted settings in a second process", saved.language.name(saved.style))
             return
         }
+        precondition(ProjectLinks.about.absoluteString == "https://github.com/Cicidz/Purrsor")
+        precondition(ProjectLinks.updates.absoluteString == "https://github.com/Cicidz/Purrsor/releases/latest")
+        precondition(ProjectLinks.version == "Purrsor " + (NSDictionary(contentsOfFile: "macOS/Info.plist")!["CFBundleShortVersionString"] as! String))
+        print("PASS project and latest release URLs", ProjectLinks.version)
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         app.finishLaunching()

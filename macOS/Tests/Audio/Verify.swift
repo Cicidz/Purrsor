@@ -189,16 +189,32 @@ private final class TestPointer: CursorBackend {
         print("PASS sleep ramp, 14s limit, exponential release, click, rate switch, mute, re-entry and stop")
 
         let dir = fixtures.appendingPathComponent("CatioSounds")
-        var bad = CatioSoundLibrary(directory: dir)
+        let packaged = URL(fileURLWithPath: "macOS/Resources/Sleep.wav")
+        let bundled = try Data(contentsOf: packaged)
+        precondition(bundled.count == 168044 && bundled.dropFirst(44).contains(where: { $0 != 0 }))
         let url = dir.appendingPathComponent("sleep.wav")
         try CatioAudio.Cue.meow.wav().write(to: url)
-        precondition(bad.sleepPlayer(rate: 1)==nil)
-        var missing = CatioSoundLibrary(directory: fixtures.appendingPathComponent("Missing"))
-        precondition(missing.sleepPlayer(rate: 1)==nil)
+        let absent = fixtures.appendingPathComponent("Missing")
+        for directory in [absent, dir] {
+            var library = CatioSoundLibrary(directory: directory, bundledSleep: packaged)
+            for rate in [1.06, 0.88, 1.0] {
+                guard let player = library.loopPlayer(Loop(now: 0, rate: rate)) else {
+                    preconditionFailure("packaged sleep unavailable")
+                }
+                precondition(player.numberOfLoops == -1 && !player.isPlaying)
+                precondition(player.data!.dropFirst(44).elementsEqual(bundled.dropFirst(44)))
+                precondition(abs(player.duration - 3.5 / rate) < 0.00005)
+            }
+        }
+        var missing = CatioSoundLibrary(directory: absent, bundledSleep: nil)
+        precondition(missing.sleepPlayer(rate: 1) == nil)
+        var bad = CatioSoundLibrary(directory: absent, bundledSleep: url)
+        precondition(bad.sleepPlayer(rate: 1) == nil)
         let fake = CatioAudio.Cue.wav(pcm: Data(count: 257934*2), rate: 48000)
         try fake.write(to: url)
-        precondition(bad.sleepPlayer(rate: 1)?.data == fake)
-        print("PASS missing, invalid and correct loop length with no substitute sounds")
+        var override = CatioSoundLibrary(directory: dir, bundledSleep: packaged)
+        precondition(override.sleepPlayer(rate: 1)?.data == fake)
+        print("PASS packaged sleep PCM, rates, missing/corrupt sidecar, local precedence and missing/corrupt bundle")
 
         guard CommandLine.arguments.count > 2 else { return }
         let directory = URL(fileURLWithPath: CommandLine.arguments[2])
@@ -349,7 +365,42 @@ private final class TestPointer: CursorBackend {
         }
     }
 
+    // Release mode takes a staged app bundle and checks the same resolution
+    // path used by the live player, without access to any sidecar folder.
+    static func verifyPack(_ app: URL) throws {
+        guard let bundle = Bundle(url: app), let resources = bundle.resourceURL else {
+            preconditionFailure("Missing application resources")
+        }
+        let dir = CatioSoundLibrary.defaultDirectory(in: bundle)
+        precondition(dir.path == resources.appendingPathComponent("CatioSounds").path)
+        let urls = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+        precondition(urls.count == 14)
+        var lib = CatioSoundLibrary(directory: dir, bundledSleep: nil)
+        func check(_ player: AVAudioPlayer?, _ name: String, rate: Double) throws {
+            let file = try Data(contentsOf: dir.appendingPathComponent(name + ".wav"))
+            guard let player, let audio = player.data else { preconditionFailure("Missing " + name) }
+            precondition(audio.dropFirst(44).elementsEqual(file.dropFirst(44)), "Fallback for " + name)
+            precondition(abs(player.format.sampleRate - 48000 * rate) < 1)
+        }
+        for rate in [0.88, 1.0, 1.06] {
+            for clip in CatioAudio.Voice.Clip.allCases {
+                var voice: AVAudioPlayer?
+                lib.startVoice(.init(clip: clip, rate: rate)) { voice = $0; return true }
+                try check(voice, clip.rawValue, rate: rate)
+            }
+            for cue in CatioAudio.Cue.allCases where cue != .meow {
+                try check(lib.actionPlayer(for: cue, rate: rate), "web-" + cue.webName, rate: rate)
+            }
+            try check(lib.sleepPlayer(rate: rate), "sleep", rate: rate)
+        }
+        print("PASS 14 packaged sounds, three pitch profiles, both paws, no fallback")
+    }
+
     @MainActor static func main() throws {
+        if CommandLine.arguments.count == 3 && CommandLine.arguments[2].hasSuffix(".app") {
+            try verifyPack(URL(fileURLWithPath: CommandLine.arguments[2]))
+            return
+        }
         let folder = URL(fileURLWithPath: CommandLine.arguments[1])
         let fixtures = folder.deletingLastPathComponent().appendingPathComponent("AudioFixtures", isDirectory: true)
         try checkLocalSounds(in: fixtures)

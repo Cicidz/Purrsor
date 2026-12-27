@@ -234,7 +234,7 @@ final class CatioAudio {
     }
 }
 
-// Optional WAVs are siblings of the application bundle, never resources.
+// A complete in-app sound pack takes priority over optional files beside the app.
 // Only the audio queue uses the cache. A bad clip affects just its own cue.
 struct CatioSoundLibrary {
     typealias Cue = CatioAudio.Cue
@@ -242,7 +242,8 @@ struct CatioSoundLibrary {
     private var clips = [Cue: Data]()
     private var local = Set<Cue>()
     private var voices = [CatioAudio.Voice.Clip: Data]()
-    private var sleepPCM: Data?
+    private var sleepPCM: (bytes: Data, sampleRate: Int)?
+    private let bundledSleep: URL?
     private var effects = [Cue: Data]()
     var sharesSingleTap: Bool { effects[.left] != nil }
 
@@ -250,8 +251,20 @@ struct CatioSoundLibrary {
         app.deletingLastPathComponent().appendingPathComponent("CatioSounds", isDirectory: true)
     }
 
-    init(directory: URL = Self.directory(beside: Bundle.main.bundleURL)) {
+    static func defaultDirectory(in bundle: Bundle) -> URL {
+        if let resources = bundle.resourceURL {
+            let packed = resources.appendingPathComponent("CatioSounds", isDirectory: true)
+            if (try? packed.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
+                return packed
+            }
+        }
+        return directory(beside: bundle.bundleURL)
+    }
+
+    init(directory: URL = Self.defaultDirectory(in: .main),
+         bundledSleep: URL? = Bundle.main.url(forResource: "Sleep", withExtension: "wav")) {
         self.directory = directory
+        self.bundledSleep = bundledSleep
     }
 
     // Local browser exports are canonical mono PCM16 WAVs at 48 kHz.
@@ -263,12 +276,20 @@ struct CatioSoundLibrary {
 
     mutating func sleepPlayer(rate: Double) -> AVAudioPlayer? {
         if sleepPCM == nil {
-            // The sidecar is already trimmed to the browser's 5.37363 s loop.
-            guard let pcm = browserPCM("sleep"), abs(pcm.count/2 - 257934) <= 1 else { return nil }
-            sleepPCM = pcm
+            if let pcm = browserPCM("sleep"), abs(pcm.count/2 - 257934) <= 1 {
+                sleepPCM = (pcm, 48000)
+            } else {
+                // The bundled 3.5 s loop is 24 kHz. Keep its native pitch.
+                guard let url = bundledSleep, let wav = try? Data(contentsOf: url),
+                      wav.count == 44 + 84000 * 2 else { return nil }
+                let pcm = Data(wav.dropFirst(44))
+                guard Cue.wav(pcm: pcm, rate: 24000) == wav else { return nil }
+                sleepPCM = (pcm, 24000)
+            }
         }
-        guard let pcm = sleepPCM,
-              let player = try? AVAudioPlayer(data: Cue.wav(pcm: pcm, rate: Int((48000 * rate).rounded()))) else { return nil }
+        guard let clip = sleepPCM else { return nil }
+        let sampleRate = Int((Double(clip.sampleRate) * rate).rounded())
+        guard let player = try? AVAudioPlayer(data: Cue.wav(pcm: clip.bytes, rate: sampleRate)) else { return nil }
         player.numberOfLoops = -1
         return player
     }

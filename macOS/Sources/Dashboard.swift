@@ -108,6 +108,20 @@ final class DashboardWindow: NSObject, NSWindowDelegate {
     func windowDidDeminiaturize(_ notification: Notification) { stage.play() }
 }
 
+enum ProjectLinks {
+    static let about = URL(string: "https://github.com/Cicidz/Purrsor")!
+    static let updates = about.appendingPathComponent("releases/latest")
+    static let version: String = {
+        #if DASHBOARD_TEST
+        let info = NSDictionary(contentsOfFile: "macOS/Info.plist") as? [String: Any]
+        #else
+        let info = Bundle.main.infoDictionary
+        #endif
+        guard let version = info?["CFBundleShortVersionString"] as? String else { return "Purrsor" }
+        return "Purrsor \(version)"
+    }()
+}
+
 private struct Dashboard: View {
     @ObservedObject var settings: CursorSettings
     private var language: AppLanguage { settings.language }
@@ -218,6 +232,24 @@ private struct Dashboard: View {
             .toggleStyle(.switch)
             .padding(.horizontal, 16)
             .groupSurface()
+
+            HStack(spacing: 16) {
+                Text(ProjectLinks.version).foregroundStyle(.secondary).textSelection(.enabled)
+                Spacer()
+                Link(language.text("About", "关于"), destination: ProjectLinks.about)
+                    .help(language.text("Open Purrsor on GitHub", "在 GitHub 打开项目首页"))
+                    .accessibilityIdentifier("projectAbout")
+                Link(destination: ProjectLinks.updates) {
+                    HStack(spacing: 4) {
+                        Text(language.text("Get Updates", "获取更新"))
+                        Image(systemName: "arrow.up.right").imageScale(.small).accessibilityHidden(true)
+                    }
+                }
+                .help(language.text("Download the latest release on GitHub", "前往 GitHub 下载最新版"))
+                .accessibilityIdentifier("projectUpdates")
+            }
+            .font(.callout)
+            .padding(.horizontal, 4)
         }
         .frame(width: 448)
         .environment(\.locale, Locale(identifier: language.rawValue))

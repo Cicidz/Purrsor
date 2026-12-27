@@ -18,6 +18,8 @@ Purrsor is a menu bar app for Macs running macOS 14 or later with Metal support.
 2. Launch Purrsor from Applications. Click the cat in the menu bar and choose **Open Dashboard…**.
 3. Pick a cat. Aim with the center of the yarn ball. To bring back the usual pointer, choose **Pause and Restore Cursor** or **Quit and Restore Cursor** in the menu.
 
+To update, choose **Get Updates ↗** at the bottom of the dashboard. Download the DMG from the latest release, quit Purrsor from the menu bar, and replace the app in Applications. Open Purrsor again. Your settings stay on this Mac. **About** opens the project on GitHub.
+
 English is the default. To switch to Simplified Chinese, select **简体中文** under **Language** at the bottom of the dashboard. The change takes effect immediately and stays on this Mac.
 
 > This build is signed locally and has not been notarized by Apple. macOS may block it on first launch. Verify the source and checksum before following [Apple’s guidance](https://support.apple.com/en-us/102445). Stop if macOS reports that the app is damaged or may harm your Mac.
@@ -41,7 +43,7 @@ Preview 17 actions, pick one of four sizes, or adjust the sound. Turn on **Keep 
 - Swift and Metal draw the cat in real time. The overlay passes clicks through to the app underneath.
 - Purrsor reads pointer position, button state, scrolling, and system output volume when available. Near the Dock or during a pointer conflict, it checks which app owns the window under the pointer. It does not save window titles or screen contents. Preferences stay on the Mac. The app works offline.
 - Cursor replacement uses a private WindowServer interface. In the Dock area, or when a file dialog keeps the system pointer visible, the cat moves aside and the yarn ball disappears. Purrsor automatically tries to restore the ball when you leave. Some protected system dialogs may hide the cat.
-- The public build uses synthesized sound effects. It does not include audio from the original website. Your cat sleeps quietly in this build.
+- The v1.0 DMG includes 14 sound effects from the [Cat cursor web demo](https://cat-cursor-xi.vercel.app/#play). You’ll hear six different meows, seven action sounds, and a soft sound when your cat falls asleep. It fades out on waking or after 14 seconds. The recordings are separate from the GPL license for Purrsor’s code. A default build from source uses synthesized sounds.
 
 ## Build from source
 
