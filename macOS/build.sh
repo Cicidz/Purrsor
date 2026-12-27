@@ -1,0 +1,32 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p Local/Temp Local/Build Artifacts/macOS
+export TMPDIR="$PWD/Local/Temp/"
+app="$PWD/Artifacts/macOS/Catio.app"
+shared=(Catio/CatPose.swift Catio/Metal/InkFrame.swift Catio/Metal/InkRenderer.swift)
+sources=(macOS/Sources/*.swift)
+flags=(-swift-version 5 -module-cache-path "$PWD/Local/Build/ModuleCache" -target "$(uname -m)-apple-macosx14.0")
+if [[ "${1:-}" == test ]]; then
+    swiftc "${flags[@]}" "${shared[@]}" macOS/Sources/{CursorInk,Motion,DesktopPose,Overlay,Input}.swift macOS/Tests/*.swift -o Local/Build/Verify
+    Local/Build/Verify
+    exit
+fi
+swiftc "${flags[@]}" -O "${shared[@]}" "${sources[@]}" -o Local/Build/Catio
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp macOS/Info.plist "$app/Contents/"
+cp Local/Build/Catio "$app/Contents/MacOS/"
+if [[ -f docs/Cat.png ]]; then
+    cp docs/Cat.png "$app/Contents/Resources/CatStatus.png"
+    icons=Local/Build/Catio.iconset
+    mkdir -p "$icons"
+    for n in 16 32 128 256 512; do
+        sips -z "$n" "$n" docs/Cat.png --out "$icons/icon_${n}x${n}.png" >/dev/null
+        sips -z "$((2*n))" "$((2*n))" docs/Cat.png --out "$icons/icon_${n}x${n}@2x.png" >/dev/null
+    done
+    iconutil -c icns "$icons" -o "$app/Contents/Resources/Catio.icns"
+    /usr/libexec/PlistBuddy -c 'Add :CFBundleIconFile string Catio.icns' "$app/Contents/Info.plist"
+fi
+codesign --force --sign - "$app"
+codesign --verify --strict "$app"
+printf '%s\n' "$app"
