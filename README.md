@@ -1,8 +1,8 @@
 # Purrsor
 
-看到 [Cat cursor](https://cat-cursor-xi.vercel.app/#play) 的时候，我就想，要是追着鼠标跑的是我家那三只呢？
+看到 [Cat cursor](https://cat-cursor-xi.vercel.app/#play) 后，我也想让自家的猫在 Mac 上追着鼠标跑，于是做了 Purrsor。
 
-于是我做了 Purrsor，一个能把 Mac 光标变成小猫的菜单栏应用。先画了小黑，再把我家的 **豆包、跳跳和熊熊** 一只只加了进来。
+我先画了小黑，又从家里的猫咪里挑了三只加进来，分别是 **豆包、跳跳和熊熊**。
 
 [**下载 Mac 安装包（DMG）**](https://github.com/Cicidz/Purrsor/releases/download/v0.1/Purrsor-0.1-macOS-universal.dmg) · [版本说明与校验文件](https://github.com/Cicidz/Purrsor/releases/tag/v0.1)
 
