@@ -18,11 +18,11 @@ Purrsor is a menu bar app for Macs running macOS 14 or later with Metal support.
 2. Launch Purrsor from Applications. Click the cat in the menu bar and choose **Open Dashboard…**.
 3. Pick a cat. Aim with the center of the yarn ball. To bring back the usual pointer, choose **Pause and Restore Cursor** or **Quit and Restore Cursor** in the menu.
 
-**Updates** · Select **Auto-check** to check once a day, or choose **Check for Updates…** at any time. When an update is available, choose **Install and Relaunch** to download it, verify it and reopen Purrsor with your settings. Choose **Later** to keep using the app without downloading anything. **About** opens the project on GitHub.
+**Updates** · Select **Auto-check** to check once a day, or choose **Check for Updates…** at any time. When an update is available, choose **Install and Relaunch** to download it, verify it and reopen Purrsor with your settings. Choose **Later** to keep using the app without downloading anything. Choose **About Purrsor** at the bottom of the menu for the build number, credits, and a link to GitHub.
 
 English is the default. To switch to Simplified Chinese, select **简体中文** under **Language** at the bottom of the dashboard. The change takes effect immediately and stays on this Mac.
 
-> This build is signed locally and has not been notarized by Apple. macOS may block it on first launch. Verify the source and checksum before following [Apple’s guidance](https://support.apple.com/en-us/102445). Stop if macOS reports that the app is damaged or may harm your Mac.
+**Purrsor 1.0 (build 5)** is signed with Developer ID and notarized by Apple. If you already have 1.0, choose **Check for Updates…** in the dashboard. If your copy has no updater, quit Purrsor and replace the app in Applications once.
 
 ## Try it out
 

@@ -83,7 +83,7 @@ final class DashboardWindow: NSObject, NSWindowDelegate {
 
     private var titleSubscription: AnyCancellable?
 
-    @MainActor init(settings: CursorSettings, renderer: InkRenderer, updates: Updates) {
+    @MainActor init(settings: CursorSettings, renderer: InkRenderer, updates: Updates, about: AboutWindow) {
         stage = PreviewStage(renderer: renderer)
         super.init()
         titleSubscription = settings.$language.sink { [weak self] language in
@@ -91,7 +91,7 @@ final class DashboardWindow: NSObject, NSWindowDelegate {
         }
         window.isReleasedWhenClosed = false
         window.delegate = self
-        let panel = Dashboard(settings: settings, stage: stage, updates: updates)
+        let panel = Dashboard(settings: settings, stage: stage, updates: updates, about: about)
         window.contentViewController = NSHostingController(rootView: panel)
         window.center()
     }
@@ -110,15 +110,64 @@ final class DashboardWindow: NSObject, NSWindowDelegate {
 
 enum ProjectLinks {
     static let about = URL(string: "https://github.com/Cicidz/Purrsor")!
-    static let version: String = {
-        #if DASHBOARD_TEST
-        let info = NSDictionary(contentsOfFile: "macOS/Info.plist") as? [String: Any]
-        #else
-        let info = Bundle.main.infoDictionary
-        #endif
-        guard let version = info?["CFBundleShortVersionString"] as? String else { return "Purrsor" }
-        return "Purrsor \(version)"
-    }()
+    static let original = URL(string: "https://cat-cursor-xi.vercel.app/#play")!
+    #if DASHBOARD_TEST
+    private static let info = NSDictionary(contentsOfFile: "macOS/Info.plist") as? [String: Any]
+    static let icon = NSImage(contentsOfFile: "docs/Cat.png") ?? NSImage(size: NSSize(width: 88, height: 88))
+    #else
+    private static let info = Bundle.main.infoDictionary
+    static let icon = NSImage(named: "CatStatus") ?? NSImage(named: NSImage.applicationIconName) ?? NSImage()
+    #endif
+    static let version = (info?["CFBundleShortVersionString"] as? String).map { "Purrsor \($0)" } ?? "Purrsor"
+    static let build = info?["CFBundleVersion"] as? String ?? ""
+    static let copyright = info?["NSHumanReadableCopyright"] as? String ?? ""
+}
+
+@MainActor final class AboutWindow {
+    let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable],
+                          backing: .buffered, defer: false)
+    private var titleSubscription: AnyCancellable?
+
+    init(settings: CursorSettings) {
+        window.isReleasedWhenClosed = false
+        titleSubscription = settings.$language.sink { [weak self] language in
+            self?.window.title = language.aboutTitle
+        }
+        window.contentViewController = NSHostingController(rootView: AboutView(settings: settings))
+        window.center()
+    }
+
+    func show() {
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+}
+
+private struct AboutView: View {
+    @ObservedObject var settings: CursorSettings
+
+    var body: some View {
+        let language = settings.language
+        VStack(spacing: 8) {
+            Image(nsImage: ProjectLinks.icon)
+                .resizable().scaledToFit().frame(width: 88, height: 88)
+                .accessibilityHidden(true)
+            Text(ProjectLinks.version).font(.title.bold())
+            Text(language.text("Build \(ProjectLinks.build)", "构建号 \(ProjectLinks.build)"))
+                .foregroundStyle(.secondary)
+            Link(language.text("View on GitHub", "在 GitHub 查看项目"), destination: ProjectLinks.about)
+                .padding(.vertical, 5)
+            Divider()
+            Link(language.text("Inspired by Bitan’s Cat cursor", "创意来自 Bitan 的 Cat cursor"),
+                 destination: ProjectLinks.original)
+                .padding(.top, 6)
+            Text(ProjectLinks.copyright)
+            Text(language.text("Source code licensed under GPL-3.0-only", "源码许可 GPL-3.0-only"))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .multilineTextAlignment(.center)
+        .frame(width: 300).padding(24).fixedSize()
+    }
 }
 
 private struct Dashboard: View {
@@ -126,6 +175,7 @@ private struct Dashboard: View {
     private var language: AppLanguage { settings.language }
     let stage: PreviewStage
     @ObservedObject var updates: Updates
+    let about: AboutWindow
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -236,15 +286,16 @@ private struct Dashboard: View {
             HStack(spacing: 16) {
                 Text(ProjectLinks.version).foregroundStyle(.secondary).textSelection(.enabled)
                 Spacer()
-                Link(language.text("About", "关于"), destination: ProjectLinks.about)
-                    .help(language.text("Open Purrsor on GitHub", "在 GitHub 打开项目首页"))
+                Button(language.text("About", "关于")) { about.show() }
+                    .buttonStyle(.link)
+                    .help(language.aboutTitle)
                     .accessibilityIdentifier("projectAbout")
                 Toggle(language.text("Auto-check", "自动检查"),
                        isOn: Binding(get: { updates.automatic }, set: updates.setAutomatic))
                     .toggleStyle(.checkbox)
                     .help(language.text("Check for updates daily. You choose when to install.", "每天自动检查更新，由你决定何时安装。"))
                     .accessibilityIdentifier("automaticChecks")
-                Button(language.text("Check for Updates…", "检查更新…")) { updates.check() }
+                Button(language.checkUpdates) { updates.check() }
                     .controlSize(.small)
                     .disabled(!updates.canCheck)
                     .accessibilityIdentifier("projectUpdates")

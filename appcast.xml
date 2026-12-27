@@ -6,13 +6,13 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <sparkle:bundleIdentifier>com.cicidz.CatioCursor</sparkle:bundleIdentifier>
     <item>
       <title>Purrsor 1.0</title>
-      <sparkle:version>4</sparkle:version>
+      <sparkle:version>5</sparkle:version>
       <sparkle:shortVersionString>1.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <enclosure url="https://github.com/Cicidz/Purrsor/releases/download/v1.0/Purrsor-1.0-macOS-universal.dmg" type="application/octet-stream" sparkle:edSignature="qJV+y6tkigoaH/AOYpKTTErI7HVLPsierFOM5R7K3dizCfRItp7Gwze1K+ne3NO0EiT6JOC1GaCEf5FsZKUgAQ==" length="4356147"></enclosure>
+      <enclosure url="https://github.com/Cicidz/Purrsor/releases/download/v1.0/Purrsor-1.0-macOS-universal.dmg" type="application/octet-stream" sparkle:edSignature="CSUl+2Mk9hUFMM8+RO7oBcxj8D74y+Eyh71JTYOenWKF2EjMMl80lv5HqKhqhMywBvP4qj6mEeYLVh/gjkGhCA==" length="4456779"></enclosure>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: 75HETD8I111epgDDW+M3u+KzshnpRpQbBIeUMfLQMRgW/AW3y1RCwtg0MlLixiz5oAQ2svxulMpgc5OqoM66Dw==
+edSignature: MmFOGU3xP5jqSYsUr/9CxViAG54usUUB28GMsJveiGHY4LIGzKkfKzzahBl1WPJSnwM1DlvhC0tryBhRIV5yAQ==
 length: 1040
 -->

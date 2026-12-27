@@ -658,6 +658,7 @@ extension InkFrame {
             r[4].x=1-0.69*blink(10,1.5)
             // Let the tip follow the slower return swing after the ear flick.
             let sway=Float(sin(2*Double.pi*(phase-floor(phase))))*(1-sit-low)
+                * Float(1-ease((-cos(m.heading)-0.25)/0.41))
             for i in 18...41 {
                 let a=Float(i-18)/23
                 r[i].x += 5*sign*a*a*sway
@@ -1076,8 +1077,9 @@ extension InkFrame {
                 r[i].y += (y-r[i].y)*weight
             }
         }
+        var raisedTail:Float=0
         if [.idle,.walk,.run,.sit,.load,.lie,.wake,.left,.right,.both].contains(action) {
-            Self.rearTail(&r,m,pose,sit,low,age,action.isTap ? u : 0)
+            raisedTail=Self.rearTail(&r,m,pose,sit,low,age,tapWind)
         }
         if [.idle,.load,.lie,.sleep,.wake].contains(action) {
             Self.restDetails(&r,&accents,m,action,age,sit,low)
@@ -1105,6 +1107,7 @@ extension InkFrame {
         // cursor anchors and effect flags on the live clock.
         if let origin=m.tapOrigin, action.isTap ? u<0.35 : grip>0 {
             let rise=Float(action.isTap ? u/0.35 : m.dragTime/CatMotion.dragRiseDuration)
+            raisedTail=origin.rows[44].y+(raisedTail-origin.rows[44].y)*rise
             let impact=r[4].w
             for i in 0..<42 { r[i]=origin.rows[i]+(r[i]-origin.rows[i])*rise }
             let face=simd_normalize(SIMD2(r[3].x,r[3].y))
@@ -1112,8 +1115,8 @@ extension InkFrame {
             r[3]=Row(face.x,face.y,tilt.x,tilt.y)
             r[4].w=impact
         }
-        // Row 44 is the desktop material selector. Every desktop frame starts black.
-        r.append(.zero)
+        // Row 44 stores the coat selector and rear tail visibility.
+        r.append(Row(0,raisedTail,0,0))
         self.rows = r
     }
 }

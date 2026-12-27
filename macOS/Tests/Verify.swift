@@ -841,7 +841,18 @@ import simd
                         let age=cat.phase*act.duration
                         let r=InkFrame(desktop:cat,action:act,age:age,time:age).rows
                         let tip=Float(sign)*(r[41].x-r[0].x)
-                        precondition(tip>35 && tip<61)
+                        if act == .idle || act == .walk || act == .run {
+                            let rise=r[0].y-r[41].y
+                            precondition(abs(tip)<26)
+                            if yaw == Double.pi { precondition(abs(tip)<15) }
+                            if act == .run { precondition(abs(rise)<20) }
+                            else { precondition((44...50).contains(rise)) }
+                            precondition(r[44].y>0.99)
+                        } else if act == .load || (act == .sit && age>0.56) {
+                            precondition((45...55).contains(tip) && abs(r[41].y-8)<0.1)
+                        } else if (act == .left || act == .right) && yaw == Double.pi {
+                            precondition(abs(tip)<20)
+                        }
                         precondition(abs(r[18].x-r[0].x)<7)
                         for i in 19...41 {
                             precondition(hypot(r[i].x-r[i-1].x,r[i].y-r[i-1].y)<5)
@@ -849,11 +860,37 @@ import simd
                         minTip=min(minTip,tip); maxTip=max(maxTip,tip)
                     }
                     if act == .walk || act == .run { precondition(maxTip-minTip>6) }
+                    if yaw == Double.pi && (act == .idle || act == .walk) {
+                        precondition(minTip < -10 && maxTip > 10)
+                    }
                 }
                 cat.stride=0
                 let sitting=InkFrame(desktop:cat,action:.sit,age:1,time:1)
                 let loading=InkFrame(desktop:cat,action:.load,age:0,time:1)
                 precondition(sitting.rows[18...41]==loading.rows[18...41])
+            }
+            cat.heading=sign*Double.pi
+            cat.tailHeading=cat.heading
+            var previous:SIMD4<Float>?
+            for sample in 0...56 {
+                let time=Double(sample)/100
+                let frame=InkFrame(desktop:cat,action:.sit,age:time,time:time)
+                let tip=frame.rows[41]
+                if let prev=previous { precondition(hypot(tip.x-prev.x,tip.y-prev.y)<5) }
+                if sample<=13 { precondition(frame.rows[44].y>0.99) }
+                if sample>=50 { precondition(frame.rows[44].y<0.01) }
+                for style in CatioStyle.allCases {
+                    precondition(frame.styled(style).rows[44].y == frame.rows[44].y)
+                }
+                previous=tip
+            }
+            previous=nil
+            for degree in 90...180 {
+                cat.heading=sign*Double(degree)*Double.pi/180
+                cat.tailHeading=cat.heading
+                let tip=InkFrame(desktop:cat,action:.idle,age:0,time:0).rows[41]
+                if let prev=previous { precondition(hypot(tip.x-prev.x,tip.y-prev.y)<5) }
+                previous=tip
             }
             // Cross the angle wrap under live steering. A tiny change in
             // heading must not exchange the left and right tail arcs.
@@ -1326,7 +1363,7 @@ import simd
             let frame=original.styled(style)
             if style != .black {
                 let flag=Float(CatioStyle.allCases.firstIndex(of:style)!)
-                precondition(original.rows[44] == .zero && frame.rows[44] == InkFrame.Row(flag,0,0,0))
+                precondition(original.rows[44].x == 0 && frame.rows[44] == InkFrame.Row(flag,original.rows[44].y,0,0))
                 precondition(frame.styled(.black).rows == original.rows && frame.tapAnchor == original.tapAnchor)
                 precondition(frame.styled(.doubao).styled(style).rows == frame.rows)
             }

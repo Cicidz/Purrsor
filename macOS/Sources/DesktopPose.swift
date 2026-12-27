@@ -57,37 +57,44 @@ extension InkFrame {
         }
     }
 
-    // Bend the tail out of the foreshortened rear silhouette. Preserve the
-    // hip attachment, then let a delayed wave travel along the free end.
+    // In a rear view the lifted tail lies in front of the spine. Its
+    // horizontal projection changes continuously as yaw crosses ±pi.
     static func rearTail(_ r: inout [Row], _ m: CatMotion, _ pose: CatPose,
-                         _ sit: Float, _ low: Float, _ age: Double, _ tap: Double) {
-        let rear=ease((-cos(pose.yaw)-0.36)/0.43)*(1-m.dragPull)*(1-Double(low))
-        guard rear>0 else { return }
+                         _ sit: Float, _ low: Float, _ age: Double, _ wind: Float) -> Float {
+        let rear=ease((-cos(pose.yaw)-0.25)/0.41)*(1-m.dragPull)*(1-Double(low))
+        guard rear>0 else { return 0 }
+        let side = -sin(pose.yaw)
         let sign=m.rearTailSide ?? (m.tailSide<0 ? -1.0 : 1.0)
         let hipX=Double(r[0].x), hipY=Double(r[0].y)
         let beat=m.phase*2*Double.pi
         let clock=pose.time*Double.pi/2
         let seat=m.seatTime ?? age
-        // Keep the curl below the swinging wrist and the tilted head.
-        let lower=ease(tap/0.105)*(1-ease((tap-0.36)/0.39))
-        let dip=ease(tap/0.084)*(1-ease((tap-0.14)/0.12))
+        let run=m.runBlend
+        // Carry the lag of the hip as well as the free end through a turn.
+        let lag=max(-0.25,min(0.25,sin(m.heading)-sin(m.tailHeading)))
+        let swing=1-0.77*abs(side+lag)
         for i in 18...41 {
             let u=Double(i-18)/23
-            let pulse=sin(beat-2.1*u)
-            let wave=sin(clock-1.45*u)*(1-m.stride)+pulse*m.stride
-            let run=m.runBlend
-            let bend=1.91-0.55*run-0.31*lower
-            let reach=42+3*run+4.2*wave*u+4*lower
-            let x=5+reach*sin(bend*u)
-            let y=hipY-2-(5+4*wave*(1-lower))*u-(37-21*run-25*lower)*u*u + 19*dip*sin(2*u)
-            let fall=Double(sit)*ease((seat-0.03-0.1*u)/0.37)
-            let floorX=6+51*sin(1.6*u)+2*wave*u
-            let floorY=hipY-2+14*sin(2.85*u)-u*u*(6+3*wave)
-            let tx=hipX+sign*(x+(floorX-x)*fall)
-            let ty=y+(floorY-y)*fall
+            let wave=13.5*cos(clock+0.6+1.45*(1-u))*(1-m.stride)
+                + 13*sin(beat+0.5+1.6*(1-u))*m.stride
+            let bend=sin(Double.pi*u)
+            let x=side*(6+27*u+12*bend)+(wave*swing+Double(wind)*m.pawSide*5)*u*u
+            let y=hipY+3-(50+2*cos(beat-1.3*u))*u+3*bend
+            // In a bound the tail extends behind the cat, almost into
+            // the camera when viewed straight on.
+            let rx=side*(6+62*u)+7*sin(beat+0.5)*u*swing
+            let ry=hipY+4-(6+16*sin(beat-0.3*u))*u
+            let fall=Double(sit)*ease((seat-0.03-0.10*u)/0.37)
+            let floorX=sign*(5+(45-4*cos(clock-1.1*u))*u)
+            let floorY=hipY+3+(5-hipY)*u+5*sin(Double.pi*u)
+            let follow=lag*(50+29*run)*u*u
+            let tx=hipX+(x+(rx-x)*run+follow)*(1-fall)+floorX*fall
+            let ty=(y+(ry-y)*run)*(1-fall)+floorY*fall
             r[i].x+=Float(rear)*(Float(tx)-r[i].x)
             r[i].y+=Float(rear)*(Float(ty)-r[i].y)
         }
+        let tipFall=Double(sit)*ease((seat-0.13)/0.37)
+        return Float(rear*(1-tipFall))
     }
 
     // Integrate local tangents from the hip, delaying the bend towards the tip.

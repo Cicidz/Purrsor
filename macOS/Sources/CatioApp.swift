@@ -1,7 +1,7 @@
 import AppKit
 import QuartzCore
 
-final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
     let pointer: SystemPointer
     var overlay: Overlay!
     var state = PointerState()
@@ -17,7 +17,8 @@ final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let audio: CatioAudio
     private var pendingPreviewSofter: Bool?
     private var dashboard: DashboardWindow?
-    @MainActor private lazy var updates = Updates()
+    @MainActor private(set) lazy var updates = Updates()
+    @MainActor private(set) lazy var aboutWindow = AboutWindow(settings: settings)
     private var enabled: Bool { settings.enabled }
     private var suspension=WorkspaceSuspension()
     private var suspended:Bool { suspension.suspended }
@@ -192,7 +193,11 @@ final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item(language.action(act),#selector(preview(_:)),demo).tag=i
         }
         menu.addItem(.separator())
+        _ = item(language.checkUpdates, #selector(checkForUpdates), menu)
+        menu.addItem(.separator())
         item(language.text("Quit and Restore Cursor", "退出并恢复系统光标"),#selector(quit),menu).keyEquivalent="q"
+        menu.addItem(.separator())
+        _ = item(language.aboutTitle, #selector(openAbout), menu)
         refreshMenu()
     }
 
@@ -238,8 +243,21 @@ final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    @MainActor func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(checkForUpdates) { return updates.canCheck }
+        return true
+    }
+
+    @MainActor @objc private func checkForUpdates() {
+        guard updates.canCheck else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        updates.check()
+    }
+
+    @MainActor @objc private func openAbout() { aboutWindow.show() }
+
     @MainActor @objc private func openDashboard() {
-        if dashboard == nil { dashboard=DashboardWindow(settings:settings, renderer:overlay.renderer, updates:updates) }
+        if dashboard == nil { dashboard=DashboardWindow(settings:settings, renderer:overlay.renderer, updates:updates, about:aboutWindow) }
         dashboard?.show()
     }
 

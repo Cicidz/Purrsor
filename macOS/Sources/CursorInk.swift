@@ -325,6 +325,8 @@ fragment float4 inkFragment(float4 pixel [[position]], constant float4* f [[buff
     float trunk=body;
     // Keep the upright tail below the crown in both end-on views.
     float foreshorten=coat ? 0.92f*smoothstep(0.80f,0.98f,abs(gait.y))*(1-curl)*(1-tucked) : 0;
+    float raisedTail=saturate(f[44].y);
+    foreshorten*=1-raisedTail;
     float backView=smoothstep(0.f,0.65f,-gait.y)*(1-tucked)*(1-curl);
     if (doubao) {
         float upright=smoothstep(27.f,53.f,hip.y-f[41].y)*(1-curl);
@@ -334,7 +336,7 @@ fragment float4 inkFragment(float4 pixel [[position]], constant float4* f [[buff
         float tuckTail=0.85f*upright*smoothstep(0.33f,0.92f,-gait.y)*(1-tucked);
         // Only tuck an upright hook that still projects onto the back.
         // An outward curl must remain outside the flank.
-        tuckTail*=1-smoothstep(15.f,34.f,abs(f[41].x-hip.x));
+        tuckTail*=(1-raisedTail)*(1-smoothstep(15.f,34.f,abs(f[41].x-hip.x)));
         foreshorten=max(foreshorten,tuckTail);
         float coil=tucked*f[41].z*nearTail;
         float sign=f[18].x>hip.x ? 1.f : -1.f;
@@ -345,7 +347,13 @@ fragment float4 inkFragment(float4 pixel [[position]], constant float4* f [[buff
             b.y+=foreshorten*max(0.f,head.y-b.y);
             float height=saturate((hip.y-b.y)/max(1.f,hip.y-head.y));
             b.x=mix(b.x,mix(hip.x,head.x,height),tuckTail*smoothstep(0.f,0.46f,height));
-            tail=min(tail,stroke(p,a.xy,b.xy,a.z,b.z));
+            float link=stroke(p,a.xy,b.xy,a.z,b.z);
+            if(raisedTail>0 && link<tail) {
+                float2 axis=b.xy-a.xy;
+                float u=saturate(dot(p-a.xy,axis)/max(dot(axis,axis),0.0001f));
+                tailU=(float(i-18)+u)/23.f;
+            }
+            tail=min(tail,link);
             a=b;
         }
     } else {
@@ -361,11 +369,11 @@ fragment float4 inkFragment(float4 pixel [[position]], constant float4* f [[buff
             float link=stroke(p,a,b,radius,next);
             if(link<tail) {
                 wrap=f[i].z;
-                if(tiaotiao) {
+                if(tiaotiao || raisedTail>0) {
                     float2 axis=b-a;
                     float u=saturate(dot(p-a,axis)/max(dot(axis,axis),0.0001f));
                     tailU=(float(i-18)+u)/23.f;
-                    wrap=mix(wrap,f[i+1].z,u);
+                    if(tiaotiao) wrap=mix(wrap,f[i+1].z,u);
                 }
             }
             a=b;
@@ -708,6 +716,16 @@ fragment float4 inkFragment(float4 pixel [[position]], constant float4* f [[buff
         }
         detail=max(detail,0.23f*foldedEdge);
     }
+    // Fade the two edges into the rump instead of outlining the joint.
+    float tailTop=raisedTail*smoothstep(0.f,0.22f,tailU);
+    // The coloured coats grow out of the flank. Blend along the strand
+    // and soften the sides at its base, leaving the free tip crisp.
+    float rootDistance=length(p-f[18].xy);
+    float rootFade=smoothstep(0.f,0.47f,tailU)*smoothstep(2.f,18.f,rootDistance);
+    float coatEdge=mask(tail,aa+raisedTail*(0.45f+3.8f*(1-rootFade)));
+    float coatTop=raisedTail*rootFade;
+    detail*=1-tailTop*mask(tail,aa);
+    detail=max(detail,0.26f*tailTop*mask(abs(tail)-0.40f,aa));
     detail*=mask(d+1.15f,aa);
     float3 ink=mix(float3(0.026f,0.026f,0.029f),float3(1),detail);
     ink=mix(ink,float3(1,0.765f,0.145f),eye*mask(skull,aa));
@@ -815,6 +833,9 @@ fragment float4 inkFragment(float4 pixel [[position]], constant float4* f [[buff
             float band=0.5f-0.5f*cos(26.6f*min(0.945f,tailU));
             float light=0.09f+0.49f*smoothstep(0.02f,0.98f,band)-0.13f*tailU;
             light+=0.095f*smoothstep(0.f,7.f,-tail);
+            // Keep the first ring close to the colour of the adjoining fur.
+            float bandStrength=smoothstep(0.09f,0.53f,tailU);
+            light=mix(light,mix(fur,light,0.48f+0.52f*bandStrength),raisedTail);
             float3 plume=silver(light,flank,aa);
             float fade=smoothstep(0.04f,0.28f,tailU)*smoothstep(-1.f,7.f,tailBase)*(1-foreLeg*limbs);
             ink=mix(ink,plume,mask(tail,2.2f)*fade);
@@ -853,7 +874,7 @@ fragment float4 inkFragment(float4 pixel [[position]], constant float4* f [[buff
             overBack*=smoothstep(0.03f,0.38f,tailU)*smoothstep(0.f,6.f,skull);
             // The curled tip passes behind the cheek as the head settles.
             float tailLayer=max(overBack,nearTail*wrap*onFloor)*(1-tucked*mask(skull,aa));
-            ink=mix(ink,plume,tailLayer*mask(tail,aa));
+            ink=mix(ink,plume,max(tailLayer,coatTop)*coatEdge);
         } else {
             float warmth=0.27f+0.48f*smoothstep(-17.f,15.f,p.y-belly.y);
             warmth+=0.24f*shade(flank-float2(0,8),float2(16,14));
@@ -878,6 +899,7 @@ fragment float4 inkFragment(float4 pixel [[position]], constant float4* f [[buff
             warmth-=0.17f*front*shade(v-float2(0,13),float2(23,14));
             ink=cinnamon(warmth,flank,aa);
             float tailLight=0.19f+0.34f*shade(p-hip.xy+float2(0,32),float2(35,24));
+            tailLight=mix(tailLight,warmth,raisedTail*0.75f*(1-smoothstep(0.f,0.58f,tailU)));
             float3 caramel=cinnamon(tailLight+0.04f*saturate(-tail/4),flank,aa);
             float fade=smoothstep(-2.f,11.f,tailBase);
             ink=mix(ink,caramel,mask(tail,4.4f)*fade*(1-foreLeg*limbs));
@@ -913,7 +935,7 @@ fragment float4 inkFragment(float4 pixel [[position]], constant float4* f [[buff
             ink=mix(ink,float3(0.282f,0.141f,0.068f),pupil*visible*mask(skull,aa));
             ink=mix(ink,float3(0.813f,0.744f,0.332f),eye*inFront*mask(skull,aa));
             float wrapped=smoothstep(-6.f,14.f,flank.y)*f[41].z*nearTail*onFloor;
-            ink=mix(ink,caramel,wrapped*mask(tail,aa));
+            ink=mix(ink,caramel,max(wrapped,coatTop)*coatEdge);
         }
     }
     // Fade the mouth with the last visible eye as the face turns away.

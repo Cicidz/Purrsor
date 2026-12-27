@@ -15,7 +15,22 @@ import MetalKit
             return
         }
         precondition(ProjectLinks.about.absoluteString == "https://github.com/Cicidz/Purrsor")
-        let updates = Updates()
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        app.finishLaunching()
+        let suite = "Catio.PanelTest." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = CursorSettings(defaults: defaults)
+        let owner = CursorDelegate(settings: settings)
+        owner.configureMenu()
+        let updates = owner.updates
+        owner.menu.update()
+        precondition(owner.menu.item(withTitle: "Check for Updates…")?.isEnabled == false)
+        precondition(ProjectLinks.copyright == "Copyright © 2026 Cicidz")
+        let info = NSDictionary(contentsOfFile: "macOS/Info.plist")!
+        precondition(!ProjectLinks.build.isEmpty && ProjectLinks.build == info["CFBundleVersion"] as? String)
+        precondition(ProjectLinks.original.absoluteString == "https://cat-cursor-xi.vercel.app/#play")
         updates.check()
         precondition(updates.checks == 0)
         updates.start()
@@ -26,13 +41,6 @@ import MetalKit
         updates.setAutomatic(false)
         precondition(ProjectLinks.version == "Purrsor " + (NSDictionary(contentsOfFile: "macOS/Info.plist")!["CFBundleShortVersionString"] as! String))
         print("PASS project URL, manual and opt-in update controls", ProjectLinks.version)
-        let app = NSApplication.shared
-        app.setActivationPolicy(.accessory)
-        app.finishLaunching()
-        let suite = "Catio.PanelTest." + UUID().uuidString
-        let defaults = UserDefaults(suiteName: suite)!
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let settings = CursorSettings(defaults: defaults)
         precondition(settings.style == .black && settings.enabled && !settings.companion && settings.scale == 0.62)
         precondition(settings.soundEnabled && settings.soundVolume == 0.5)
         for (input, expected) in [(-0.1, 0.05), (1.2, 1.0), (0.73, 0.73)] {
@@ -41,8 +49,6 @@ import MetalKit
         }
         defaults.set("unknown", forKey: "style")
         precondition(CursorSettings(defaults: defaults).style == .black)
-        let owner = CursorDelegate(settings: settings)
-        owner.configureMenu()
         precondition(settings.language == .english && CursorSettings(defaults: nil).language == .english)
         defaults.setPersistentDomain(["style": "doubao", "size": 0.84, "companion": true,
                                       "enabled": false, "soundVolume": 0.38, "soundEnabled": false], forName: suite)
@@ -59,6 +65,17 @@ import MetalKit
             precondition(menu.item(withTitle: "Language") == nil && menu.item(withTitle: "语言") == nil)
             precondition(menu.item(withTitle: en ? "Open Dashboard…" : "打开控制面板…")?.keyEquivalent == ",")
             precondition(menu.item(withTitle: en ? "Quit and Restore Cursor" : "退出并恢复系统光标")?.keyEquivalent == "q")
+            menu.update()
+            let index = menu.indexOfItem(withTitle: en ? "About Purrsor" : "关于 Purrsor")
+            precondition(index >= 4 && index == menu.items.count - 1)
+            precondition(menu.items[index - 2].keyEquivalent == "q")
+            let check = menu.items[index - 4]
+            precondition(check.title == (en ? "Check for Updates…" : "检查更新…"))
+            precondition(menu.items[index - 1].isSeparatorItem && menu.items[index - 3].isSeparatorItem)
+            precondition(menu.items[index].isEnabled && check.isEnabled)
+            let count = updates.checks
+            menu.performActionForItem(at: index - 4)
+            precondition(updates.checks == count + 1 && !updates.automatic)
             let cats = menu.item(withTitle: en ? "Cat" : "角色")!.submenu!
             precondition(cats.items.map(\.title) == (en ? ["Xiaohei","Doubao","Tiaotiao","Xiongxiong"] : ["小黑","豆包","跳跳","熊熊"]))
             precondition(cats.items.filter { $0.state == .on }.map(\.title) == [language.name(settings.style)])
@@ -160,7 +177,7 @@ import MetalKit
         precondition(owner.sizes[1].state == .on && owner.modeItem.state == .off)
         print("PASS defaults, invalid role, two-way menu bindings and reloading all settings")
         let renderer = try InkRenderer()
-        let panel = DashboardWindow(settings: settings, renderer: renderer, updates: updates)
+        let panel = DashboardWindow(settings: settings, renderer: renderer, updates: updates, about: owner.aboutWindow)
         let window = panel.window
         precondition(window.title == "Purrsor 控制面板")
         let stage = panel.stage
@@ -183,7 +200,7 @@ import MetalKit
             }
         }
         func run(_ duration: Double) { RunLoop.main.run(until: Date(timeIntervalSinceNow: duration)) }
-        func snapshot(_ name: String) throws {
+        func snapshot(_ name: String, of window: NSWindow = window) throws {
             let id = CGWindowID(window.windowNumber)
             guard let image = CGWindowListCreateImage(.null, .optionIncludingWindow, id, [.boundsIgnoreFraming, .bestResolution])
             else { throw InkRenderer.Failure.unavailable }
@@ -194,6 +211,25 @@ import MetalKit
             print(name, image.width, image.height, "frames", stage.frames, stage.action,
                   "sound", settings.soundEnabled, settings.soundVolume)
         }
+        let about = owner.aboutWindow.window
+        let initialChecks = updates.checks
+        owner.menu.performActionForItem(at: owner.menu.indexOfItem(withTitle: "关于 Purrsor"))
+        about.appearance = NSAppearance(named: .aqua)
+        run(0.3)
+        precondition(about.isVisible && about.title == "关于 Purrsor" && !window.isVisible)
+        try snapshot("AboutLight", of: about)
+        settings.language = .english
+        about.appearance = NSAppearance(named: .darkAqua)
+        run(0.3)
+        precondition(about.title == "About Purrsor")
+        try snapshot("AboutDark", of: about)
+        about.close()
+        owner.menu.performActionForItem(at: owner.menu.indexOfItem(withTitle: "About Purrsor"))
+        run(0.15)
+        precondition(owner.aboutWindow.window === about && about.isVisible && updates.checks == initialChecks)
+        about.close()
+        settings.language = .chinese
+        print("PASS menu validation, shared updater, About in both languages, singleton reopen")
         window.appearance = NSAppearance(named: .aqua)
         settings.soundEnabled = true
         settings.soundVolume = 0.5

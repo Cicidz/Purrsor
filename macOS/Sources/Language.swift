@@ -9,6 +9,8 @@ enum AppLanguage: String, CaseIterable {
         self == .english ? english : chinese
     }
 
+    var aboutTitle: String { text("About Purrsor", "关于 Purrsor") }
+    var checkUpdates: String { text("Check for Updates…", "检查更新…") }
     var dashboardTitle: String { text("Purrsor Dashboard", "Purrsor 控制面板") }
     var preview: String { text("Preview", "动作预览") }
     var keepArrow: String { text("Keep System Cursor", "保留系统箭头") }
