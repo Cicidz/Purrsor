@@ -1,31 +1,29 @@
 import SwiftUI
 import MetalKit
+import Combine
 
 extension CatioStyle {
-    var title: String {
-        switch self {
-        case .black: return "小黑"
-        case .doubao: return "豆包"
-        case .tiaotiao: return "跳跳"
-        case .xiongxiong: return "熊熊"
-        }
-    }
-
     // Leave room below 熊熊's chin for the white bib.
     var portraitSize: Float { self == .xiongxiong ? 98 : 88 }
 }
 
 // Both the menu and the panel edit this instance. The animation clocks never publish.
 final class CursorSettings: ObservableObject {
-    static let sizes = [(42,"小巧"), (62,"标准"), (84,"大号"), (106,"特大")]
+    static let sizes = [(42, "Small", "小巧"), (62, "Medium", "标准"), (84, "Large", "大号"), (106, "XL", "特大")]
+    var localizedSizes: [(Int, String)] {
+        Self.sizes.map { ($0.0, language.text($0.1, $0.2)) }
+    }
     private let defaults: UserDefaults?
-    enum Key: String { case style, size, companion, enabled, soundEnabled, soundVolume }
+    enum Key: String { case style, size, companion, enabled, soundEnabled, soundVolume, language }
     var didChange: ((Key) -> Void)?
     var soundChanged: (() -> Void)?
     var soundPreview: (() -> Void)?
     static let soundRange = 0.05...1.0
     @Published var preview = Act.idle   // Window only, independent of the desktop pointer.
 
+    @Published var language: AppLanguage {
+        didSet { if language != oldValue { save(language.rawValue, for: .language) } }
+    }
     @Published var style: CatioStyle {
         didSet { if style != oldValue { save(style.rawValue, for: .style) } }
     }
@@ -62,6 +60,7 @@ final class CursorSettings: ObservableObject {
 
     init(defaults: UserDefaults?) {
         self.defaults = defaults
+        language = AppLanguage(rawValue: defaults?.string(forKey: Key.language.rawValue) ?? "") ?? .english
         style = CatioStyle(rawValue: defaults?.string(forKey: Key.style.rawValue) ?? "") ?? .black
         let saved = defaults?.double(forKey: Key.size.rawValue) ?? 0
         scale = saved > 0 ? min(1.2, max(0.4, saved)) : 0.62
@@ -82,10 +81,14 @@ final class DashboardWindow: NSObject, NSWindowDelegate {
                           backing: .buffered, defer: false)
     let stage: PreviewStage
 
+    private var titleSubscription: AnyCancellable?
+
     init(settings: CursorSettings, renderer: InkRenderer) {
         stage = PreviewStage(renderer: renderer)
         super.init()
-        window.title = "Purrsor 控制面板"
+        titleSubscription = settings.$language.sink { [weak self] language in
+            self?.window.title = language.dashboardTitle
+        }
         window.isReleasedWhenClosed = false
         window.delegate = self
         let panel = Dashboard(settings: settings, stage: stage)
@@ -107,6 +110,7 @@ final class DashboardWindow: NSObject, NSWindowDelegate {
 
 private struct Dashboard: View {
     @ObservedObject var settings: CursorSettings
+    private var language: AppLanguage { settings.language }
     let stage: PreviewStage
     @Environment(\.colorScheme) private var scheme
 
@@ -142,12 +146,12 @@ private struct Dashboard: View {
                             .padding(20)
                     }
                 HStack {
-                    Label("动作预览", systemImage: "play.circle")
+                    Label(language.preview, systemImage: "play.circle")
                     Spacer()
-                    Picker("预览动作", selection: $settings.preview) {
-                        ForEach(Act.allCases, id: \.self) { act in Text(act.rawValue).tag(act) }
+                    Picker(language.text("Preview Action", "预览动作"), selection: $settings.preview) {
+                        ForEach(Act.allCases, id: \.self) { act in Text(language.action(act)).tag(act) }
                     }
-                    .labelsHidden().frame(width: 132)
+                    .labelsHidden().frame(width: 158)
                 }
                 .padding(.horizontal, 16).frame(height: 46)
             }
@@ -155,10 +159,10 @@ private struct Dashboard: View {
 
             VStack(spacing: 0) {
                 HStack {
-                    Label("指针大小", systemImage: "arrow.up.left.and.arrow.down.right")
+                    Label(language.text("Cursor Size", "指针大小"), systemImage: "arrow.up.left.and.arrow.down.right")
                     Spacer()
-                    Picker("指针大小", selection: $settings.scale) {
-                        ForEach(CursorSettings.sizes, id: \.0) { percent, title in
+                    Picker(language.text("Cursor Size", "指针大小"), selection: $settings.scale) {
+                        ForEach(settings.localizedSizes, id: \.0) { percent, title in
                             Text(title).tag(CGFloat(percent) / 100)
                         }
                         if !CursorSettings.sizes.contains(where: { CGFloat($0.0)/100 == settings.scale }) {
@@ -169,23 +173,23 @@ private struct Dashboard: View {
                 }.frame(height: 48)
                 Divider()
                 HStack {
-                    Label("保留系统箭头", systemImage: "cursorarrow")
+                    Label(language.keepArrow, systemImage: "cursorarrow")
                     Spacer()
-                    Toggle("保留系统箭头", isOn: $settings.companion).labelsHidden()
+                    Toggle(language.keepArrow, isOn: $settings.companion).labelsHidden()
                 }.frame(height: 46)
                 Divider()
                 HStack {
-                    Label("启用角色指针", systemImage: "pawprint")
+                    Label(language.enableCat, systemImage: "pawprint")
                     Spacer()
-                    Toggle("启用角色指针", isOn: $settings.enabled).labelsHidden()
+                    Toggle(language.enableCat, isOn: $settings.enabled).labelsHidden()
                 }.frame(height: 46)
                 Divider()
                 HStack(spacing: 12) {
-                    Label("音效", systemImage: settings.soundEnabled ? "speaker.wave.2" : "speaker.slash")
+                    Label(language.sound, systemImage: settings.soundEnabled ? "speaker.wave.2" : "speaker.slash")
                     Spacer()
                     HStack(spacing: 8) {
                         Slider(value: $settings.soundVolume, in: CursorSettings.soundRange) {
-                            Text("音效音量")
+                            Text(language.text("Volume", "音效音量"))
                         } onEditingChanged: { settings.volumeEditingChanged($0) }
                         .labelsHidden()
                         .accessibilityValue(settings.soundVolume.formatted(.percent.precision(.fractionLength(0))))
@@ -196,7 +200,19 @@ private struct Dashboard: View {
                     .frame(width: 234)
                     .disabled(!settings.soundEnabled)
                     .opacity(settings.soundEnabled ? 1 : 0.45)
-                    Toggle("音效", isOn: $settings.soundEnabled).labelsHidden()
+                    Toggle(language.sound, isOn: $settings.soundEnabled).labelsHidden()
+                }.frame(height: 46)
+                Divider()
+                HStack {
+                    Label(language.languageLabel, systemImage: "globe")
+                    Spacer()
+                    Picker(language.languageLabel, selection: $settings.language) {
+                        ForEach(AppLanguage.allCases, id: \.self) { option in
+                            Text(option.nativeName).tag(option)
+                        }
+                    }
+                    .pickerStyle(.segmented).labelsHidden().frame(width: 234)
+                    .accessibilityIdentifier("interfaceLanguage")
                 }.frame(height: 46)
             }
             .toggleStyle(.switch)
@@ -204,6 +220,7 @@ private struct Dashboard: View {
             .groupSurface()
         }
         .frame(width: 448)
+        .environment(\.locale, Locale(identifier: language.rawValue))
         .labelStyle(SettingLabel())
         .padding(20)
         .fixedSize()
@@ -212,18 +229,20 @@ private struct Dashboard: View {
     private func roleButton(_ style: CatioStyle) -> some View {
         let selected = settings.style == style
         let gold = Color(red: 0.94, green: 0.70, blue: 0.19)
+        let vertical = language == .english
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 5))
         return Button {
             settings.style = style
         } label: {
-            HStack(spacing: 5) {
+            layout {
                 if let avatar = stage.avatars[style] {
                     Image(decorative: avatar, scale: 2)
                         .clipShape(Circle())
                         .overlay(Circle().strokeBorder(selected ? gold : .clear, lineWidth: 2.5))
                 }
-                Text(style.title).font(.headline).lineLimit(1)
+                Text(language.name(style)).font(.headline).lineLimit(1).minimumScaleFactor(0.9)
             }
-            .frame(width: 106, height: 70)
+            .frame(width: 106, height: 78)
             .groupSurface()
             .overlay(alignment: .topTrailing) {
                 Image(systemName: "checkmark.circle.fill")
@@ -232,7 +251,7 @@ private struct Dashboard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(style.title)
+        .accessibilityLabel(language.name(style))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

@@ -79,7 +79,6 @@ final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         status.button?.image=NSImage(systemSymbolName:"pawprint.fill",accessibilityDescription:"Purrsor")
         if status.button?.image == nil { status.button?.title="Purrsor" }
-        status.button?.toolTip="Purrsor · 点击切换或还原光标"
         status.menu=menu
         configureMenu()
         startMonitoring()
@@ -93,41 +92,9 @@ final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func configureMenu() {
         menu.delegate=self
-        func item(_ title:String,_ action:Selector?,_ target:NSMenu) -> NSMenuItem {
-            let i=NSMenuItem(title:title,action:action,keyEquivalent:"")
-            i.target=self; target.addItem(i); return i
-        }
-        label=item("Purrsor",nil,menu)
-        item("打开控制面板…",#selector(openDashboard),menu).keyEquivalent=","
-        let roleMenu=NSMenu()
-        item("角色",nil,menu).submenu=roleMenu
-        for style in CatioStyle.allCases {
-            let row=item(style.title,#selector(selectRole(_:)),roleMenu)
-            row.representedObject=style
-            roles.append(row)
-        }
-        menu.addItem(.separator())
-        switchItem=item("暂停小猫",#selector(toggle),menu)
-        modeItem=item("保留系统箭头",#selector(mode),menu)
-        soundItem=item("音效",#selector(toggleSound),menu)
-        let sizeMenu=NSMenu()
-        item("角色大小",nil,menu).submenu=sizeMenu
-        for (n,title) in CursorSettings.sizes {
-            let row=item(title,#selector(resize(_:)),sizeMenu)
-            row.tag=n; sizes.append(row)
-        }
-        loadItem=item("加载 4 秒",#selector(toggleLoad),menu)
-        loadItem.keyEquivalent="l"
-        loadItem.keyEquivalentModifierMask=[]
-        let demo=NSMenu()
-        item("动作预览",nil,menu).submenu=demo
-        for (i,act) in Act.allCases.enumerated() {
-            item(act.rawValue,#selector(preview(_:)),demo).tag=i
-        }
-        menu.addItem(.separator())
-        item("退出并恢复系统光标",#selector(quit),menu).keyEquivalent="q"
         settings.didChange = { [weak self] key in
             guard let self else { return }
+            if key == .language { self.buildMenu(); return }
             if key == .enabled && self.enabled { self.resetInput() }
             self.refreshMenu()
             self.settings.soundChanged?()
@@ -135,6 +102,50 @@ final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if key == .style { self.lastDraw=0 }
             else { self.rebuild() }
         }
+        buildMenu()
+    }
+
+    private func buildMenu() {
+        let language = settings.language
+        if overlay != nil {
+            status.button?.toolTip = language.text("Purrsor · Click for cursor settings", "Purrsor · 点击打开光标设置")
+        }
+        menu.removeAllItems()
+        roles.removeAll()
+        sizes.removeAll()
+        func item(_ title:String,_ action:Selector?,_ target:NSMenu) -> NSMenuItem {
+            let i=NSMenuItem(title:title,action:action,keyEquivalent:"")
+            i.target=self; target.addItem(i); return i
+        }
+        label=item("Purrsor",nil,menu)
+        item(language.text("Open Dashboard…", "打开控制面板…"),#selector(openDashboard),menu).keyEquivalent=","
+        let roleMenu=NSMenu()
+        item(language.text("Cat", "角色"),nil,menu).submenu=roleMenu
+        for style in CatioStyle.allCases {
+            let row=item(language.name(style),#selector(selectRole(_:)),roleMenu)
+            row.representedObject=style
+            roles.append(row)
+        }
+        menu.addItem(.separator())
+        switchItem=item("",#selector(toggle),menu)
+        modeItem=item(language.keepArrow,#selector(mode),menu)
+        soundItem=item(language.sound,#selector(toggleSound),menu)
+        let sizeMenu=NSMenu()
+        item(language.text("Cat Size", "角色大小"),nil,menu).submenu=sizeMenu
+        for (n,title) in settings.localizedSizes {
+            let row=item(title,#selector(resize(_:)),sizeMenu)
+            row.tag=n; sizes.append(row)
+        }
+        loadItem=item(language.loading,#selector(toggleLoad),menu)
+        loadItem.keyEquivalent="l"
+        loadItem.keyEquivalentModifierMask=[]
+        let demo=NSMenu()
+        item(language.text("Preview Actions", "动作预览"),nil,menu).submenu=demo
+        for (i,act) in Act.allCases.enumerated() {
+            item(language.action(act),#selector(preview(_:)),demo).tag=i
+        }
+        menu.addItem(.separator())
+        item(language.text("Quit and Restore Cursor", "退出并恢复系统光标"),#selector(quit),menu).keyEquivalent="q"
         refreshMenu()
     }
 
@@ -197,13 +208,14 @@ final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleSound() { settings.soundEnabled.toggle() }
 
     private func refreshMenu() {
-        let name=settings.style.title
-        if !enabled { label.title="Purrsor · 已暂停" }
-        else if companion { label.title="Purrsor · \(name)跟随系统箭头" }
-        else if pointer.blocked { label.title="Purrsor · 暂用系统指针，正在重试" }
-        else { label.title="Purrsor · \(name)指针" }
-        switchItem.title=enabled ? "暂停并恢复系统光标" : "启用角色指针"
-        loadItem.title=state.loading ? "停止加载" : "加载 4 秒"
+        let language = settings.language
+        let name = language.name(settings.style)
+        if !enabled { label.title=language.text("Purrsor · Paused", "Purrsor · 已暂停") }
+        else if companion { label.title=language.text("Purrsor · \(name) follows the cursor", "Purrsor · \(name)跟随系统箭头") }
+        else if pointer.blocked { label.title=language.text("Purrsor · Using system cursor, retrying…", "Purrsor · 暂用系统指针，正在重试") }
+        else { label.title=language.text("Purrsor · \(name)", "Purrsor · \(name)指针") }
+        switchItem.title=enabled ? language.text("Pause and Restore Cursor", "暂停并恢复系统光标") : language.enableCat
+        loadItem.title=state.loading ? language.text("Stop Loading", "停止加载") : language.loading
         modeItem.state=companion ? .on : .off
         soundItem.state=settings.soundEnabled ? .on : .off
         for row in roles { row.state=(row.representedObject as? CatioStyle) == settings.style ? .on : .off }

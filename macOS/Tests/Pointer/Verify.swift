@@ -301,7 +301,7 @@ private final class SimulatedCursor: CursorBackend {
         let bounds=screen.frame
         for style in CatioStyle.allCases {
             settings.style=style
-            for (size,_) in CursorSettings.sizes {
+            for (size,_,_) in CursorSettings.sizes {
                 settings.scale=CGFloat(size)/100
                 state=PointerState()
                 for x in [bounds.minX,bounds.maxX-0.5,bounds.midX+0.25] {

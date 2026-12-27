@@ -1,47 +1,51 @@
 # Purrsor
 
-看到 [Cat cursor](https://cat-cursor-xi.vercel.app/#play) 后，我也想让自家的猫在 Mac 上追着鼠标跑，于是做了 Purrsor。
+**English** · [简体中文](README.zh-CN.md)
 
-我先画了小黑，又从家里的猫咪里挑了三只加进来，分别是 **豆包、跳跳和熊熊**。
+After seeing [Cat cursor](https://cat-cursor-xi.vercel.app/#play), I wanted to see my own cats chase the cursor on my Mac. So I made Purrsor.
 
-[**下载 Mac 安装包（DMG）**](https://github.com/Cicidz/Purrsor/releases/download/v0.1/Purrsor-0.1-macOS-universal.dmg) · [版本说明与校验文件](https://github.com/Cicidz/Purrsor/releases/tag/v0.1)
+I drew Xiaohei first. Then I picked three of my cats to join in. Meet **Doubao, Tiaotiao, and Xiongxiong**.
 
-![小猫停步、拍爪、等待和拖动的动作回放](docs/desktop.gif)
+[**Download Purrsor 1.0 for Mac**](https://github.com/Cicidz/Purrsor/releases/download/v1.0/Purrsor-1.0-macOS-universal.dmg) · [Release notes and checksum](https://github.com/Cicidz/Purrsor/releases/tag/v1.0)
 
-## 安装
+![A cat following the cursor, tapping a paw, waiting, and dragging](docs/desktop.gif)
 
-支持 macOS 14 及以上版本，需要支持 Metal 的 Mac。一个安装包同时包含 Apple 芯片和 Intel 版本，无需安装 Xcode。
+## Get started
 
-1. 打开下载的 DMG，把 **Purrsor** 拖进 **Applications（应用程序）**。
-2. 从「应用程序」打开 Purrsor，在屏幕顶部的菜单栏找到小猫图标。
-3. 点「打开控制面板…」挑一只猫。毛线球的中心就是点击位置。想恢复箭头时，从菜单栏选择「暂停并恢复系统光标」或「退出并恢复系统光标」。
+Purrsor is a menu bar app for Macs running macOS 14 or later with Metal support. The same download works on Apple silicon and Intel.
 
-> 这个版本使用本地签名，尚未经过 Apple 公证。首次打开时 macOS 可能会拦截。请只从本仓库下载，确认来源和文件完整性后，按 [Apple 的安全打开说明](https://support.apple.com/zh-cn/102445) 操作。如果系统提示文件已损坏或可能危害电脑，请停止安装。
+1. Open the DMG and drag **Purrsor** into **Applications**.
+2. Launch Purrsor from Applications. Click the cat in the menu bar and choose **Open Dashboard…**.
+3. Pick a cat. Aim with the center of the yarn ball. To bring back the usual pointer, choose **Pause and Restore Cursor** or **Quit and Restore Cursor** in the menu.
 
-## 和它玩
+English is the default. To switch to Simplified Chinese, select **简体中文** under **Language** at the bottom of the dashboard. The change takes effect immediately and stays on this Mac.
 
-| 你的操作 | 小猫的反应 |
+> This build is signed locally and has not been notarized by Apple. macOS may block it on first launch. Verify the source and checksum before following [Apple’s guidance](https://support.apple.com/en-us/102445). Stop if macOS reports that the app is damaged or may harm your Mac.
+
+## Try it out
+
+| What you do | What the cat does |
 | --- | --- |
-| 移动鼠标 | 跟着毛线球走，快一点就跑起来 |
-| 左键、右键、中键 | 换爪拍下，或两只前爪一起拍 |
-| 拖动文件 | 前爪抓住毛线球，后腿继续迈步 |
-| 滚动、轻轻摇动鼠标 | 打滚、呼噜转身 |
-| 停下休息 | 坐下、趴下、蜷睡 |
+| Move the mouse | Walks after the ball, then runs as you speed up |
+| Left, right, or middle click | Taps with one paw, the other, or both |
+| Drag a file | Holds on with the front paws and steps with the back paws |
+| Scroll or gently shake the mouse | Rolls over or spins and purrs |
+| Take a break | Sits, lies down, then curls up for a nap |
 
-控制面板可以切换小黑、豆包、跳跳、熊熊，预览 17 个动作，选择四档大小，调整音量和开关。想让小猫陪在系统指针旁边，可以开启「保留系统箭头」。
+Preview 17 actions, pick one of four sizes, or adjust the sound. Turn on **Keep System Cursor** if you want the cat to follow the usual pointer.
 
-<img src="docs/dashboard.png" width="450" alt="Purrsor 控制面板，显示小黑、豆包、跳跳和熊熊">
+<img src="docs/dashboard-en.png" width="450" alt="Purrsor Dashboard with four cats, an action preview, and language settings">
 
-## 运行方式与限制
+## How it works
 
-- 小猫由 Swift 和 Metal 实时绘制。桌面覆盖窗口不接收点击，鼠标事件仍由下面的应用处理。
-- 应用在本机读取鼠标位置、按键和滚轮变化，以及可用的系统输出音量。偏好通过 UserDefaults 保存在本机，运行时不需要联网。
-- 替换模式依赖非公开的 WindowServer 接口。在部分系统版本、全屏应用或其他光标工具同时运行时，系统指针可能暂时恢复。遇到兼容性问题可以开启「保留系统箭头」。
-- 本仓库使用内置合成音效。网页音频、其他项目的素材和私有工作文件都未随仓库提供。没有外部熟睡音频时，小猫会安静地睡觉。
+- Swift and Metal draw the cat in real time. The overlay passes clicks through to the app underneath.
+- Purrsor reads pointer position, button state, scrolling, and system output volume when available. Preferences stay on the Mac. The app works offline.
+- Cursor replacement uses a private WindowServer interface. The system pointer may reappear over the Dock, in full-screen apps, or when another cursor utility is active. Try **Keep System Cursor** if this happens.
+- The public build uses synthesized sound effects. It does not include audio from the original website. Your cat sleeps quietly in this build.
 
-## 从源码构建
+## Build from source
 
-开发需要 Xcode 和 Swift 工具链。在终端运行以下命令即可构建本机架构的版本。
+With Xcode and its Swift toolchain installed, run the following commands for a native build.
 
 ```sh
 git clone https://github.com/Cicidz/Purrsor.git
@@ -50,11 +54,9 @@ bash macOS/build.sh
 open Artifacts/macOS/Purrsor.app --args --dashboard
 ```
 
-需要制作双架构安装包时运行 `bash macOS/release.sh`。生成的 DMG 和 SHA-256 校验文件位于 `Artifacts/macOS/`。
+Run `bash macOS/release.sh` to create a universal DMG and a SHA-256 checksum in `Artifacts/macOS/`. The menu bar app lives in `macOS/Sources/`. Shared pose and rendering code lives in `Catio/`.
 
-## 开发与测试
-
-`macOS/Sources` 包含菜单、控制面板、输入、动画、音频和渲染代码。`Catio/` 中的三个 Swift 文件提供姿态和 Metal 绘制支持。项目无需安装第三方包。
+## Tests
 
 ```sh
 bash macOS/build.sh test
@@ -63,10 +65,10 @@ bash macOS/Tests/Dashboard/run.sh
 bash macOS/Tests/Pointer/run.sh
 ```
 
-测试需要可用的图形桌面和 Metal 设备。面板测试会打开临时窗口，指针测试使用模拟光标，音频测试不会出声。动作回放输出到 `Artifacts/macOS/`，构建缓存和测试日志位于 `Local/`。
+Tests need a graphical session and Metal. Dashboard tests open a temporary window. Pointer tests simulate cursor ownership, and audio tests run silently. Look in `Artifacts/macOS/` for previews and `Local/` for test logs and build caches.
 
-## 灵感与许可
+## Credits and license
 
-开发时也参考了 [brocketdesign/cat-cursor](https://github.com/brocketdesign/cat-cursor) 和 [DivXPro/PetCursor](https://github.com/DivXPro/PetCursor)。本项目独立维护，仓库截图和演示来自自己的渲染器。
+I also looked at [brocketdesign/cat-cursor](https://github.com/brocketdesign/cat-cursor) and [DivXPro/PetCursor](https://github.com/DivXPro/PetCursor) while building Purrsor. The screenshots and animation above come from Purrsor’s own renderer.
 
-Copyright © 2026 Cicidz. 本项目采用 [GNU GPL version 3](LICENSE)（`GPL-3.0-only`）。
+Copyright © 2026 Cicidz. Licensed under [GNU GPL version 3](LICENSE) (`GPL-3.0-only`).
