@@ -80,8 +80,11 @@ private final class SimulatedCursor: CursorBackend {
             precondition(owner.overlay.marker.animation(forKey:"position")==nil,label)
             precondition(backend.hides-backend.shows == (pointer.acquired ? 1 : 0))
         }
+        let screen=NSScreen.main!
+        let point=CGPoint(x:screen.frame.midX,y:screen.frame.midY)
+        func render() { owner.draw(at:point,on:screen,visibleFrame:screen.frame) }
         func tick() {
-            owner.draw()
+            render()
             RunLoop.main.run(until:Date(timeIntervalSinceNow:0.018))
         }
         func awaitWithdrawal() {
@@ -91,6 +94,8 @@ private final class SimulatedCursor: CursorBackend {
             }
             precondition(!pointer.withdrawing)
         }
+        var source = CursorDelegate.Surface.other
+        owner.systemSurface = { _ in source }
         backend.allowed=false
         tick()
         expect(cat:false,arrow:true,"refused at startup")
@@ -119,10 +124,12 @@ private final class SimulatedCursor: CursorBackend {
             expect(cat:true,arrow:false,"override while main thread is blocked")
         }
         precondition(owner.drawCount==beforeRepair)
+        source = .files
         backend.effective=false
         backend.overrideCursor(wait:true)
         RunLoop.main.run(until:Date(timeIntervalSinceNow:0.03))
-        expect(cat:false,arrow:true,"failed background repair withdraws without a render tick")
+        expect(cat:true,arrow:true,"background loss clears yarn while retaining the cat")
+        source = .other
         backend.effective=true
         owner.foregroundChanged()
         tick()
@@ -135,6 +142,7 @@ private final class SimulatedCursor: CursorBackend {
             if mode==0 { owner.menuWillOpen(owner.menu) }
             if mode==1 { settings.enabled=false }
             if mode==2 { settings.companion=true }
+            source = .other
             backend.effective=true
             let stopped=backend.hides
             awaitWithdrawal()
@@ -146,7 +154,7 @@ private final class SimulatedCursor: CursorBackend {
             expect(cat:true,arrow:false,"stale repair after handoff")
             precondition(backend.hides==stopped+1)
         }
-        print("PASS 12 blocked-main overrides without a render, failure withdrawal, pending menu/pause/companion callbacks")
+        print("PASS 12 blocked-main overrides without a render, failure handoff, pending menu/pause/companion callbacks")
         let host=owner.overlay.panel.contentView!.layer!
         let marker=owner.overlay.marker
         marker.isHidden=true
@@ -188,8 +196,6 @@ private final class SimulatedCursor: CursorBackend {
         let thread=beyond.filter { Int(tip[$0])-Int(tip[$0+2])>70 }
         let white=beyond.filter { tip[$0+2]>165 }
         precondition(thread.count>=4 && white.count>=4)
-        let screen=NSScreen.main!
-        let point=CGPoint(x:screen.frame.midX,y:screen.frame.midY)
         var state=PointerState()
         var time=owner.clock
         var samples=0, maxError=0.0, minInset=Double.infinity
@@ -325,24 +331,114 @@ private final class SimulatedCursor: CursorBackend {
             settings.style=style
             tick()
             expect(cat:true,arrow:false,"role switch")
+            source = .files
             backend.effective=false
             backend.overrideCursor()
             owner.foregroundChanged()
-            expect(cat:false,arrow:true,"override on activation")
+            expect(cat:true,arrow:true,"override on activation")
             let frames=owner.drawCount
             for attempt in 0..<20 {
                 tick()
-                expect(cat:false,arrow:true,"persistent override")
-                if attempt<4 { precondition(owner.drawCount==frames,"drawing a withdrawn window") }
+                expect(cat:true,arrow:true,"persistent override")
+                precondition(owner.overlay.besideSystemCursor)
+                precondition(abs(owner.overlay.panel.frame.midX-point.x)>62*settings.scale+10)
+                precondition(owner.overlay.panel.level == Overlay.fallbackLevel)
+                if attempt==4 { precondition(owner.drawCount>frames,"cat must keep following") }
             }
+            source = .other
             backend.effective=true
-            for _ in 0..<25 where !owner.overlay.panel.isVisible { tick() }
+            for _ in 0..<25 where !owner.overlay.hasVisibleMarker { tick() }
             expect(cat:true,arrow:false,"automatic recovery")
         }
+        let bottom = CGRect(x:bounds.minX,y:bounds.minY+72,width:bounds.width,height:bounds.height-100)
+        let left = CGRect(x:bounds.minX+64,y:bounds.minY,width:bounds.width-64,height:bounds.height-28)
+        let right = CGRect(x:bounds.minX,y:bounds.minY,width:bounds.width-64,height:bounds.height-28)
+        precondition(!CursorDelegate.dockArea(CGPoint(x:point.x,y:bounds.maxY-2),frame:bounds,visible:bottom))
+        precondition(!CursorDelegate.dockArea(point,frame:bounds,visible:bounds))
+        let areas = [(bottom,CGPoint(x:point.x,y:bounds.minY+10)),
+                     (left,CGPoint(x:bounds.minX+8,y:point.y)),
+                     (right,CGPoint(x:bounds.maxX-8,y:point.y))]
+        source = .dock
+        for (size,_,_) in CursorSettings.sizes {
+            settings.scale=CGFloat(size)/100
+            tick()
+            for (usable,p) in areas {
+                let hides=backend.hides
+                for n in 0..<12 {
+                    let shifted=CGPoint(x:p.x+(usable == bottom ? CGFloat(n) : 0),
+                                        y:p.y+(usable == bottom ? 0 : CGFloat(n)))
+                    owner.draw(at:shifted,on:screen,visibleFrame:usable)
+                    expect(cat:true,arrow:true,"Dock keeps cat with no second cursor")
+                    precondition(!pointer.acquired && backend.hides==hides && !settings.companion)
+                    let rect=owner.overlay.panel.frame
+                    let gap:CGFloat
+                    if usable == bottom {
+                        gap = rect.minY + 40*settings.scale - usable.minY
+                    } else if usable == left {
+                        gap = rect.midX - 62*settings.scale - usable.minX
+                    } else {
+                        gap = usable.maxX - rect.midX - 62*settings.scale
+                    }
+                    precondition(abs(gap-5)<1.1,"visible paw or flank must follow the Dock edge")
+                    if n==0 { print("Dock edge clearance",size,gap) }
+                    precondition(owner.overlay.panel.level == Overlay.fallbackLevel)
+                }
+                source = .other
+                tick()
+                expect(cat:true,arrow:false,"leaving the Dock restores hotspot")
+                source = .dock
+                precondition(owner.overlay.panel.level == Overlay.cursorLevel)
+            }
+        }
+        print("PASS 144 Dock samples, three edges, four sizes, no hides, no overlap, restore on exit")
+        owner.draw(at:areas[0].1,on:screen,visibleFrame:bottom)
+        owner.updateProtectedUI("com.apple.SecurityAgent")
+        awaitWithdrawal()
+        tick()
+        expect(cat:false,arrow:true,"security dialog leaves only system cursor")
+        owner.updateProtectedUI(nil)
+        source = .other
+        tick()
+        expect(cat:true,arrow:false,"return after protected UI")
+        source = .dock
+        owner.draw(at:areas[1].1,on:screen,visibleFrame:left)
+        source = .other
+        settings.enabled=false
+        awaitWithdrawal()
+        tick()
+        expect(cat:false,arrow:true,"paused in Dock")
+        settings.enabled=true
+        tick()
+        expect(cat:true,arrow:false,"return after pause in Dock")
+        print("PASS security and pause override the Dock fallback")
+        owner.draw(at:areas[0].1,on:screen,visibleFrame:bottom)
+        expect(cat:true,arrow:false,"clear desktop in the reserved strip retains replacement")
+        owner.draw(at:point,on:screen,visibleFrame:bounds)
+        source = .dock
+        backend.effective=false
+        backend.overrideCursor()
+        tick()
+        expect(cat:true,arrow:true,"revealed Dock without a reserved strip")
+        source = .other
+        backend.effective=true
+        tick()
+        expect(cat:true,arrow:false,"leaving unreserved Dock")
+        print("PASS uncovered strip and auto-hidden Dock recovery")
+        backend.effective=false
+        source = .other
+        backend.overrideCursor()
+        tick()
+        expect(cat:false,arrow:true,"unknown protected owner wins")
+        backend.effective=true
+        owner.foregroundChanged()
+        tick()
+        expect(cat:true,arrow:false,"resume after unrecognized override")
+        source = .files
         backend.canRelease=false
         backend.overrideCursor()
         tick()
-        expect(cat:false,arrow:true,"failed show")
+        expect(cat:true,arrow:true,"failed show")
+        source = .other
         backend.canRelease=true
         owner.foregroundChanged()
         tick()
@@ -351,20 +447,20 @@ private final class SimulatedCursor: CursorBackend {
         // deadline expire. It must not release the new frame's count.
         owner.menuWillOpen(owner.menu)
         owner.menuDidClose(owner.menu)
-        owner.draw()
+        render()
         let resumedShows=backend.shows
         RunLoop.main.run(until:Date(timeIntervalSinceNow:0.05))
         precondition(backend.shows==resumedShows)
         expect(cat:true,arrow:false,"immediate reopen cancels stale release")
         settings.enabled=false
-        owner.draw()
+        render()
         awaitWithdrawal()
         expect(cat:false,arrow:true,"pause completes asynchronous release")
         settings.enabled=true
         tick()
         expect(cat:true,arrow:false,"resume after release")
         owner.menuWillOpen(owner.menu)
-        owner.draw()
+        render()
         awaitWithdrawal()
         expect(cat:false,arrow:true,"menu")
         owner.menuDidClose(owner.menu)

@@ -2,9 +2,9 @@
 
 [English](README.md) · **简体中文**
 
-看到 [Cat cursor](https://cat-cursor-xi.vercel.app/#play) 后，我也想让自家的猫在 Mac 上追着鼠标跑，于是做了 Purrsor。
+最初的创意来自 [Bitan（@bitan_builds）](https://x.com/bitan_builds/status/2136567937263882269) 的付费应用 [Cat cursor](https://cat-cursor-xi.vercel.app/#play)。喜欢原作的话，可以去 [Cat cursor 官网](https://www.catcursor.space/) 购买，支持原作者。
 
-我先画了小黑，又从家里的猫咪里挑了三只加进来，分别是 **豆包、跳跳和熊熊**。
+看到原作里追着鼠标跑的小猫，我就想让自家的猫也在 Mac 上跑起来，于是做了 Purrsor。这是我个人做的非官方项目。我先画了小黑，又从家里的猫咪里挑了三只加进来，分别是 **豆包、跳跳和熊熊**。
 
 [**下载 Mac 安装包（DMG）**](https://github.com/Cicidz/Purrsor/releases/download/v1.0/Purrsor-1.0-macOS-universal.dmg) · [版本说明与校验文件](https://github.com/Cicidz/Purrsor/releases/tag/v1.0)
 
@@ -38,8 +38,8 @@
 ## 运行方式与限制
 
 - 小猫由 Swift 和 Metal 实时绘制。桌面覆盖窗口不接收点击，鼠标事件仍由下面的应用处理。
-- 应用在本机读取鼠标位置、按键和滚轮变化，以及可用的系统输出音量。偏好通过 UserDefaults 保存在本机，运行时不需要联网。
-- 替换模式依赖非公开的 WindowServer 接口。在部分系统版本、全屏应用或其他光标工具同时运行时，系统指针可能暂时恢复。遇到兼容性问题可以开启「保留系统箭头」。
+- 应用在本机读取鼠标位置、按键和滚轮变化，以及可用的系统输出音量。在 Dock 附近或发生光标冲突时，会在本机判断指针下的窗口属于哪个应用，不保存窗口标题或屏幕内容。偏好通过 UserDefaults 保存在本机，运行时不需要联网。
+- 替换模式依赖非公开的 WindowServer 接口。在 Dock 预留区域或文件弹窗强制显示系统指针时，毛线球暂时隐藏，小猫让到旁边。离开后会自动尝试恢复。系统权限提示出现时，小猫可能暂时隐藏。
 - 本仓库使用内置合成音效。网页音频、其他项目的素材和私有工作文件都未随仓库提供。没有外部熟睡音频时，小猫会安静地睡觉。
 
 ## 从源码构建
@@ -68,8 +68,10 @@ bash macOS/Tests/Pointer/run.sh
 
 测试需要可用的图形桌面和 Metal 设备。面板测试会打开临时窗口，指针测试使用模拟光标，音频测试不会出声。动作回放输出到 `Artifacts/macOS/`，构建缓存和测试日志位于 `Local/`。
 
-## 灵感与许可
+## 开发参考与许可
 
 开发时也参考了 [brocketdesign/cat-cursor](https://github.com/brocketdesign/cat-cursor) 和 [DivXPro/PetCursor](https://github.com/DivXPro/PetCursor)。本项目独立维护，仓库截图和演示来自自己的渲染器。
+
+Cat cursor 的美术、动画和代码等权利归 Bitan 所有。下方许可仅适用于我在 Purrsor 中创作的内容。
 
 Copyright © 2026 Cicidz. 本项目采用 [GNU GPL version 3](LICENSE)（`GPL-3.0-only`）。

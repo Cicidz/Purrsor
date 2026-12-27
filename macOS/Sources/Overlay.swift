@@ -233,7 +233,7 @@ final class Overlay {
         panel.ignoresMouseEvents = true
         panel.hidesOnDeactivate = false
         panel.isMovable = false
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.cursorWindow))-1)
+        panel.level = Self.cursorLevel
         panel.collectionBehavior = [.canJoinAllSpaces,.fullScreenAuxiliary,.stationary,.ignoresCycle]
         panel.animationBehavior = .none
         let view = NSView()
@@ -282,8 +282,49 @@ final class Overlay {
         return CGPoint(x:Double(ground.x),y:Double(ground.y))
     }
 
-    // Withdraw the entire cat while the system cursor is the fallback.
+    private(set) var besideSystemCursor = false
+    private var side: CGFloat = 1
+    static var cursorLevel: NSWindow.Level { NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.cursorWindow))-1) }
+    static var fallbackLevel: NSWindow.Level { NSWindow.Level(rawValue: NSWindow.Level.modalPanel.rawValue+1) }
+
+    // The system owns the hotspot. Keep the cat below system UI and clear
+    // every yarn layer, including a preview or its fading trail.
+    func yieldHotspot() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        marker.isHidden=true
+        for layer in [yarn,strand,strandEdge] { layer.isHidden=true }
+        if panel.level != Self.fallbackLevel { panel.level=Self.fallbackLevel }
+        besideSystemCursor=true
+        CATransaction.commit()
+    }
+
+    private func beside(_ point: CGPoint, in frame: CGRect, scale: CGFloat) -> CGPoint {
+        // The Metal surface includes a wide transparent rim. Place the
+        // paw baseline and the visible flank, not the edge of that surface.
+        let flank=62*scale, bottom=32*scale, top=110*scale
+        let low=frame.minX+flank, high=frame.maxX-flank
+        let clearance=flank+14
+        let x:CGFloat, y:CGFloat
+        if point.y < frame.minY {
+            // Stay above the bottom Dock rather than jumping across its icons.
+            x=point.x
+            y=frame.minY+bottom+5
+        } else if point.x < frame.minX || point.x >= frame.maxX {
+            x = point.x < frame.minX ? low+5 : high-5
+            y = point.y-18*scale
+        } else {
+            if point.x+clearance > high { side = -1 }
+            else if point.x-clearance < low { side = 1 }
+            x=point.x+side*clearance
+            y=point.y-(top-bottom)/2
+        }
+        return CGPoint(x:max(low,min(high,x)), y:max(frame.minY+bottom,min(frame.maxY-top,y)))
+    }
+
+    // Pause, menus and protected system UI still withdraw the entire panel.
     func withdraw() {
+        besideSystemCursor=false
         marker.isHidden=true
         if panel.isVisible {
             panel.orderOut(nil)
@@ -294,13 +335,15 @@ final class Overlay {
     @discardableResult
     func draw(_ state: inout PointerState, at point: CGPoint, on screen: NSScreen,
               scale: CGFloat, time: Double, style: CatioStyle = .black,
-              companion: Bool = false, ensurePointerHidden: () -> Bool) -> Bool {
+              companion: Bool = false, beside usableFrame: CGRect? = nil, ensurePointerHidden: () -> Bool) -> Bool {
         // Only a strike needs the posed toe to locate the window.
         let strike = state.act.isTap ? InkFrame(desktop:state.cat,action:state.act,age:state.age,time:time) : nil
         let hit = strike.map { Self.anchor($0,action:state.act) } ?? state.cat.groundAnchor
         let bounds=screen.frame
         let width=220*scale, height=212*scale
         var target=CGPoint(x:point.x-hit.x*scale,y:point.y+hit.y*scale)
+        let yielding = usableFrame != nil
+        let transition = yielding != besideSystemCursor
         let followBall = !companion && !state.isDragging && state.cat.dragPull==0 &&
             (state.followsGround || [.idle,.sit,.load,.lie,.sleep,.wake].contains(state.act))
         let floor=(12+13*abs(cos(state.cat.heading)))*scale+10
@@ -310,7 +353,7 @@ final class Overlay {
         }
         // The cat follows with inertia. The hotspot itself is never filtered.
         let dt = max(0,time-renderTime)
-        if let old=bodyPoint, panel.isVisible, dt < 0.15, state.cat.turn == nil {
+        if let old=bodyPoint, !transition, !yielding, panel.isVisible, dt < 0.15, state.cat.turn == nil {
             let rate:Double = state.act.isTap ? 44 : 24
             let lag = exp(-dt*rate)
             let dx = old.x-target.x, dy = old.y-target.y
@@ -320,7 +363,9 @@ final class Overlay {
             target.x += dx*factor
             target.y += dy*factor
         }
-        if followBall {
+        if let usableFrame {
+            target=beside(point,in:usableFrame,scale:scale)
+        } else if followBall {
             target=follow(point:point,bounds:bounds,scale:scale,floor:floor,target:target,dt:dt)
         }
         renderTime=time
@@ -342,7 +387,7 @@ final class Overlay {
         // AppKit can round a requested half-point origin. Measure both gait
         // and planted pads in the panel's actual screen coordinates.
         let origin=panel.frame.origin
-        if panel.isVisible && abs(previous.width-box.width) < 1 {
+        if !transition && panel.isVisible && abs(previous.width-box.width) < 1 {
             state.advanceFeet(from:previous.origin,to:origin,scale:scale,dt:dt)
         } else { feet=FootContacts() }
         let pose = strike ?? InkFrame(desktop:state.cat,action:state.act,age:state.age,time:time)
@@ -356,7 +401,7 @@ final class Overlay {
         }
         let dragging=state.act == .yarn
         let release=state.cat.release
-        yarn.isHidden = !dragging && release<=0
+        yarn.isHidden = yielding || (!dragging && release<=0)
         strand.isHidden=yarn.isHidden
         strandEdge.isHidden=yarn.isHidden
         if dragging {
@@ -400,6 +445,9 @@ final class Overlay {
         marker.position=CGPoint(x:point.x-origin.x,y:point.y-origin.y)
         if !companion { rollMarker(to:point,dt:dt) }
         marker.isHidden=companion
+        besideSystemCursor=yielding
+        let level = yielding ? Self.fallbackLevel : Self.cursorLevel
+        if panel.level != level { panel.level=level }
         if !panel.isVisible { panel.orderFrontRegardless() }
         return panel.isVisible
     }

@@ -2,9 +2,9 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-After seeing [Cat cursor](https://cat-cursor-xi.vercel.app/#play), I wanted to see my own cats chase the cursor on my Mac. So I made Purrsor.
+The original idea comes from [Cat cursor](https://cat-cursor-xi.vercel.app/#play), a paid app by [Bitan (@bitan_builds)](https://x.com/bitan_builds/status/2136567937263882269). You can [buy the original directly from Bitan](https://www.catcursor.space/).
 
-I drew Xiaohei first. Then I picked three of my cats to join in. Meet **Doubao, Tiaotiao, and Xiongxiong**.
+Watching the cat in Bitan’s demo chase the mouse made me want to bring my own cats to my Mac. I made Purrsor as an independent fan project. I drew Xiaohei first, then picked three of my cats to join in. Meet **Doubao, Tiaotiao, and Xiongxiong**.
 
 [**Download Purrsor 1.0 for Mac**](https://github.com/Cicidz/Purrsor/releases/download/v1.0/Purrsor-1.0-macOS-universal.dmg) · [Release notes and checksum](https://github.com/Cicidz/Purrsor/releases/tag/v1.0)
 
@@ -39,8 +39,8 @@ Preview 17 actions, pick one of four sizes, or adjust the sound. Turn on **Keep 
 ## How it works
 
 - Swift and Metal draw the cat in real time. The overlay passes clicks through to the app underneath.
-- Purrsor reads pointer position, button state, scrolling, and system output volume when available. Preferences stay on the Mac. The app works offline.
-- Cursor replacement uses a private WindowServer interface. The system pointer may reappear over the Dock, in full-screen apps, or when another cursor utility is active. Try **Keep System Cursor** if this happens.
+- Purrsor reads pointer position, button state, scrolling, and system output volume when available. Near the Dock or during a pointer conflict, it checks which app owns the window under the pointer. It does not save window titles or screen contents. Preferences stay on the Mac. The app works offline.
+- Cursor replacement uses a private WindowServer interface. In the Dock area, or when a file dialog keeps the system pointer visible, the cat moves aside and the yarn ball disappears. Purrsor automatically tries to restore the ball when you leave. Some protected system dialogs may hide the cat.
 - The public build uses synthesized sound effects. It does not include audio from the original website. Your cat sleeps quietly in this build.
 
 ## Build from source
@@ -67,8 +67,10 @@ bash macOS/Tests/Pointer/run.sh
 
 Tests need a graphical session and Metal. Dashboard tests open a temporary window. Pointer tests simulate cursor ownership, and audio tests run silently. Look in `Artifacts/macOS/` for previews and `Local/` for test logs and build caches.
 
-## Credits and license
+## Development references and license
 
 I also looked at [brocketdesign/cat-cursor](https://github.com/brocketdesign/cat-cursor) and [DivXPro/PetCursor](https://github.com/DivXPro/PetCursor) while building Purrsor. The screenshots and animation above come from Purrsor’s own renderer.
+
+Bitan retains the rights to Cat cursor, including its artwork, animations, and code. The license below applies to my work on Purrsor.
 
 Copyright © 2026 Cicidz. Licensed under [GNU GPL version 3](LICENSE) (`GPL-3.0-only`).

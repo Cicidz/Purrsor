@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 
 final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let pointer: SystemPointer
@@ -32,6 +33,48 @@ final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var sizes:[NSMenuItem] = []
     var pending: Act?
     var activeScreen: NSScreen?
+    private var followingSystem = false
+    private var nextProtectionCheck = 0.0
+    enum Surface { case dock, files, other }
+    var systemSurface: (CGPoint) -> Surface = CursorDelegate.surfaceUnderPointer
+
+    // Only on an external override. Inspect one window's owner, never its
+    // contents, title, document name or path. An unknown owner must win.
+    private static func surfaceUnderPointer(_ point: CGPoint) -> Surface {
+        var number=NSWindow.windowNumber(at:point,belowWindowWithWindowNumber:0)
+        for _ in 0..<2 {
+            guard let id=CGWindowID(exactly:number), id != 0,
+                  let info=CGWindowListCopyWindowInfo(.optionIncludingWindow,id) as? [[String:Any]],
+                  let pid=info.first?[kCGWindowOwnerPID as String] as? Int32 else { return .other }
+            if pid == ProcessInfo.processInfo.processIdentifier {
+                number=NSWindow.windowNumber(at:point,belowWindowWithWindowNumber:number)
+                continue
+            }
+            switch NSRunningApplication(processIdentifier:pid)?.bundleIdentifier?.lowercased() {
+            case "com.apple.dock": return .dock
+            case "com.apple.appkit.xpc.openandsavepanelservice": return .files
+            default: return .other
+            }
+        }
+        return .other
+    }
+
+    private var protectedUI = false
+    static func dockArea(_ point: CGPoint, frame: CGRect, visible: CGRect) -> Bool {
+        // Only the bottom and side insets. The menu bar is not a Dock.
+        frame.contains(point) && !visible.isEmpty &&
+            (point.y < visible.minY || point.x < visible.minX || point.x >= visible.maxX)
+    }
+
+    func updateProtectedUI(_ id:String? = NSWorkspace.shared.frontmostApplication?.bundleIdentifier) {
+        let wasProtected=protectedUI
+        protectedUI = ["com.apple.securityagent", "com.apple.coreservicesuiagent",
+                       "com.apple.loginwindow", "com.apple.securityagenthelper",
+                       "com.apple.usernotificationcenter", "com.apple.localauthentication.uiagent",
+                       "com.apple.localauthenticationremoteservice"].contains(id?.lowercased() ?? "")
+        if protectedUI && !wasProtected { hide() }
+        if wasProtected && !protectedUI { resetInput(); pointer.foregroundChanged() }
+    }
     var lastDraw = 0.0
     var drawCount = 0
     var wheelMonitor: Any?
@@ -81,6 +124,7 @@ final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if status.button?.image == nil { status.button?.title="Purrsor" }
         status.menu=menu
         configureMenu()
+        updateProtectedUI()
         startMonitoring()
         if CommandLine.arguments.contains("--check") { check(); return }
         if let appIcon=NSImage(named:"CatStatus") {
@@ -249,7 +293,8 @@ final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     @objc func foregroundChanged() {
         audio.stop()
-        guard enabled, !suspended, !inMenu, !companion else { return }
+        updateProtectedUI()
+        guard enabled, !suspended, !inMenu, !companion, !protectedUI, !followingSystem, overlay?.besideSystemCursor != true else { return }
         guard overlay?.panel.isVisible == true else { pointer.foregroundChanged(); return }
         checkReplacement(at:ProcessInfo.processInfo.systemUptime,activated:true)
     }
@@ -257,21 +302,33 @@ final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @discardableResult
     private func checkReplacement(at now:Double, activated:Bool=false) -> Bool {
         if pointer.update(at:now,activated:activated) { return true }
-        audio.stop()
-        overlay.withdraw()
+        yieldToArrow()
         return false
     }
+    private func yieldToArrow() {
+        if pointer.visible == true && systemSurface(NSEvent.mouseLocation) != .other {
+            if !overlay.besideSystemCursor {
+                overlay.yieldHotspot()
+                lastDraw=0
+            }
+        } else {
+            audio.stop()
+            overlay.withdraw()
+            lastDraw=0
+        }
+    }
     private func watchReplacement() {
-        guard enabled, !companion, !suspended, !inMenu, overlay.panel.isVisible else { return }
+        guard enabled, !companion, !suspended, !inMenu, !protectedUI, !followingSystem, !overlay.besideSystemCursor, overlay.panel.isVisible else { return }
         let ready=pointer.watchReplacement { [weak self] in
             // Recheck on the main thread: a delayed hide may now be effective.
             self?.watchReplacement()
         }
-        if !ready { audio.stop(); overlay.withdraw() }
+        if !ready { yieldToArrow() }
     }
     @objc func workspaceChanged(_ note:Notification) {
         guard suspension.changed(by:note.name) else { return }
         if suspended { pendingPreviewSofter=nil; hide(); return }
+        updateProtectedUI()
         resetInput()
         rebuild()
     }
@@ -303,25 +360,64 @@ final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func draw() {
-        // Retry a failed show even while the overlay is paused or in companion mode.
-        if pointer.acquired && (!enabled || suspended || inMenu || companion) {
-            if pointer.withdrawing { return }
-            pointer.restore()
-        }
-        guard enabled && !suspended && !inMenu else {return}
         let now=ProcessInfo.processInfo.systemUptime
-        // Reconcile an external override before input sampling or Metal work.
-        // Poll an unconfirmed count without feeding a withdrawn Metal layer.
-        // Let an old handoff finish during rendering. Only a ready frame may
-        // cancel that release and reuse the count in ensurePointerHidden.
-        if !companion && !pointer.withdrawing && (pointer.acquired || overlay.panel.isVisible)
-            && !checkReplacement(at:now) { return }
-        let dt=min(0.08,max(0.001,now-last)); last=now; clock+=dt
+        if now>=nextProtectionCheck {
+            nextProtectionCheck=now+0.25
+            updateProtectedUI()
+        }
         let here=NSEvent.mouseLocation
         if activeScreen?.frame.contains(here) != true {
             activeScreen=NSScreen.screens.first { $0.frame.contains(here) } ?? NSScreen.main
         }
         guard let screen=activeScreen else { hide(); return }
+        draw(at:here,on:screen,visibleFrame:screen.visibleFrame)
+    }
+
+    func draw(at here:CGPoint, on screen:NSScreen, visibleFrame:CGRect) {
+        if pointer.acquired && (!enabled || suspended || inMenu || companion || protectedUI) {
+            if pointer.withdrawing { return }
+            pointer.restore()
+        }
+        guard enabled && !suspended && !inMenu && !protectedUI else {return}
+        let now=ProcessInfo.processInfo.systemUptime
+        let inBand = Self.dockArea(here,frame:screen.frame,visible:visibleFrame)
+        var beside = false
+        var safeFrame = visibleFrame
+        if !companion && (inBand || followingSystem || overlay.besideSystemCursor || pointer.waiting(at:now)) {
+            // The reserved strip also contains empty desktop, and can be
+            // overlapped by alerts. Geometry alone cannot identify the Dock.
+            let source=systemSurface(here)
+            beside = source == .dock || (source == .files && !inBand)
+            if source == .dock && !inBand {
+                // A magnified or automatically hidden Dock may extend into visibleFrame.
+                let bottom=here.y-screen.frame.minY
+                if bottom < min(here.x-screen.frame.minX,screen.frame.maxX-here.x) {
+                    safeFrame.origin.y=here.y+8
+                    safeFrame.size.height=max(1,visibleFrame.maxY-safeFrame.minY)
+                }
+            }
+        }
+        // The watcher can yield between frames. If the owner has already
+        // gone away on the next tick, drop its old retry deadline too.
+        let changed = beside != followingSystem || (!beside && overlay.besideSystemCursor)
+        if changed {
+            followingSystem=beside
+            lastDraw=0
+            if beside {
+                overlay.yieldHotspot()
+                CATransaction.flush()
+            } else { pointer.foregroundChanged() }
+        }
+        if beside {
+            if changed || pointer.acquired { pointer.restore() }
+        } else if !companion && !overlay.besideSystemCursor && !pointer.withdrawing &&
+                    (pointer.acquired || overlay.panel.isVisible) {
+            if !checkReplacement(at:now) {
+                guard overlay.besideSystemCursor && pointer.visible == true else { return }
+                beside=true
+            }
+        }
+        let dt=min(0.08,max(0.001,now-last)); last=now; clock+=dt
         let old=previous ?? here
         let delta=CGPoint(x:here.x-old.x,y:old.y-here.y)
         previous=here
@@ -347,13 +443,17 @@ final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         state.update(delta:delta,dt:dt,buttons:down,clicks:clicks,scroll:scroll || wheelDelta != 0,volume:volume,wheelDelta:wheelDelta,scale:scale)
         wheelDelta=0
         let rest = [.idle,.sleep,.sit].contains(state.act)
-        if !companion && pointer.waiting(at:now) { audio.stop(); return }
+        if !companion && !beside && pointer.waiting(at:now) {
+            overlay.withdraw()
+            audio.stop()
+            return
+        }
         audio.frame(state, now: now, preview: previewing, softer: softer, style: settings.style)
-        if rest && state.cat.turn == nil && old==here && now-lastDraw < 1/24 && state.age>0.5 && previous != nil && overlay.panel.isVisible {
+        if rest && beside == overlay.besideSystemCursor && state.cat.turn == nil && old==here && now-lastDraw < 1/24 && state.age>0.5 && previous != nil && overlay.panel.isVisible {
             return
         }
         lastDraw=now
-        if overlay.draw(&state,at:here,on:screen,scale:scale,time:clock,style:settings.style,companion:companion,ensurePointerHidden:{
+        if overlay.draw(&state,at:here,on:screen,scale:scale,time:clock,style:settings.style,companion:companion || beside,beside:beside ? safeFrame:nil,ensurePointerHidden:{
             pointer.update(at:ProcessInfo.processInfo.systemUptime)
         }) {
             drawCount+=1
