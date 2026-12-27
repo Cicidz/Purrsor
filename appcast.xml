@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+  <channel>
+    <title>Purrsor</title>
+    <sparkle:bundleIdentifier>com.cicidz.CatioCursor</sparkle:bundleIdentifier>
+    <item>
+      <title>Purrsor 1.0</title>
+      <sparkle:version>4</sparkle:version>
+      <sparkle:shortVersionString>1.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <enclosure url="https://github.com/Cicidz/Purrsor/releases/download/v1.0/Purrsor-1.0-macOS-universal.dmg" type="application/octet-stream" sparkle:edSignature="qJV+y6tkigoaH/AOYpKTTErI7HVLPsierFOM5R7K3dizCfRItp7Gwze1K+ne3NO0EiT6JOC1GaCEf5FsZKUgAQ==" length="4356147"></enclosure>
+    </item>
+  </channel>
+</rss><!-- sparkle-signatures:
+edSignature: 75HETD8I111epgDDW+M3u+KzshnpRpQbBIeUMfLQMRgW/AW3y1RCwtg0MlLixiz5oAQ2svxulMpgc5OqoM66Dw==
+length: 1040
+-->

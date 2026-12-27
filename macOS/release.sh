@@ -16,11 +16,11 @@ mkdir -p "$work/image" "$work/source"/{Catio/Metal,macOS/{Resources,Sources},doc
 cp Catio/CatPose.swift "$work/source/Catio/"
 cp Catio/Metal/{InkFrame,InkRenderer}.swift "$work/source/Catio/Metal/"
 cp macOS/Resources/Sleep.wav "$work/source/macOS/Resources/"
-cp macOS/Sources/{CatioApp,CatioAudio,CursorInk,Dashboard,DesktopPose,Input,Language,Motion,Overlay}.swift "$work/source/macOS/Sources/"
-cp macOS/build.sh macOS/Info.plist "$work/source/macOS/"
+cp macOS/Sources/{CatioApp,CatioAudio,CursorInk,Dashboard,DesktopPose,Input,Language,Motion,Overlay,Updates}.swift "$work/source/macOS/Sources/"
+cp macOS/build.sh macOS/sparkle.sh macOS/Info.plist "$work/source/macOS/"
 cp docs/Cat.png "$work/source/docs/"
 cd "$work/source"
-bash macOS/build.sh
+PURRSOR_CACHE="$root/Local/Build" bash macOS/build.sh
 app="$work/image/Purrsor.app"
 ditto --norsrc --noextattr --noacl Artifacts/macOS/Purrsor.app "$app"
 case "$(uname -m)" in
@@ -29,6 +29,7 @@ case "$(uname -m)" in
     *) echo 'Unsupported build host' >&2; exit 1 ;;
 esac
 swiftc -swift-version 5 -O -target "$other-apple-macosx14.0" -module-name Purrsor \
+    -F "$app/Contents/Frameworks" -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
     -module-cache-path "$work/Cache" -file-prefix-map "$PWD=." \
     Catio/CatPose.swift Catio/Metal/{InkFrame,InkRenderer}.swift macOS/Sources/*.swift -o "$work/Purrsor"
 bin="$app/Contents/MacOS/Purrsor"

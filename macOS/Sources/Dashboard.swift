@@ -83,7 +83,7 @@ final class DashboardWindow: NSObject, NSWindowDelegate {
 
     private var titleSubscription: AnyCancellable?
 
-    init(settings: CursorSettings, renderer: InkRenderer) {
+    @MainActor init(settings: CursorSettings, renderer: InkRenderer, updates: Updates) {
         stage = PreviewStage(renderer: renderer)
         super.init()
         titleSubscription = settings.$language.sink { [weak self] language in
@@ -91,7 +91,7 @@ final class DashboardWindow: NSObject, NSWindowDelegate {
         }
         window.isReleasedWhenClosed = false
         window.delegate = self
-        let panel = Dashboard(settings: settings, stage: stage)
+        let panel = Dashboard(settings: settings, stage: stage, updates: updates)
         window.contentViewController = NSHostingController(rootView: panel)
         window.center()
     }
@@ -110,7 +110,6 @@ final class DashboardWindow: NSObject, NSWindowDelegate {
 
 enum ProjectLinks {
     static let about = URL(string: "https://github.com/Cicidz/Purrsor")!
-    static let updates = about.appendingPathComponent("releases/latest")
     static let version: String = {
         #if DASHBOARD_TEST
         let info = NSDictionary(contentsOfFile: "macOS/Info.plist") as? [String: Any]
@@ -126,6 +125,7 @@ private struct Dashboard: View {
     @ObservedObject var settings: CursorSettings
     private var language: AppLanguage { settings.language }
     let stage: PreviewStage
+    @ObservedObject var updates: Updates
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -239,14 +239,15 @@ private struct Dashboard: View {
                 Link(language.text("About", "关于"), destination: ProjectLinks.about)
                     .help(language.text("Open Purrsor on GitHub", "在 GitHub 打开项目首页"))
                     .accessibilityIdentifier("projectAbout")
-                Link(destination: ProjectLinks.updates) {
-                    HStack(spacing: 4) {
-                        Text(language.text("Get Updates", "获取更新"))
-                        Image(systemName: "arrow.up.right").imageScale(.small).accessibilityHidden(true)
-                    }
-                }
-                .help(language.text("Download the latest release on GitHub", "前往 GitHub 下载最新版"))
-                .accessibilityIdentifier("projectUpdates")
+                Toggle(language.text("Auto-check", "自动检查"),
+                       isOn: Binding(get: { updates.automatic }, set: updates.setAutomatic))
+                    .toggleStyle(.checkbox)
+                    .help(language.text("Check for updates daily. You choose when to install.", "每天自动检查更新，由你决定何时安装。"))
+                    .accessibilityIdentifier("automaticChecks")
+                Button(language.text("Check for Updates…", "检查更新…")) { updates.check() }
+                    .controlSize(.small)
+                    .disabled(!updates.canCheck)
+                    .accessibilityIdentifier("projectUpdates")
             }
             .font(.callout)
             .padding(.horizontal, 4)

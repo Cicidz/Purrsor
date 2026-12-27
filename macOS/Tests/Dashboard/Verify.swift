@@ -15,9 +15,17 @@ import MetalKit
             return
         }
         precondition(ProjectLinks.about.absoluteString == "https://github.com/Cicidz/Purrsor")
-        precondition(ProjectLinks.updates.absoluteString == "https://github.com/Cicidz/Purrsor/releases/latest")
+        let updates = Updates()
+        updates.check()
+        precondition(updates.checks == 0)
+        updates.start()
+        updates.check()
+        precondition(updates.checks == 1 && !updates.automatic)
+        updates.setAutomatic(true)
+        precondition(updates.automatic)
+        updates.setAutomatic(false)
         precondition(ProjectLinks.version == "Purrsor " + (NSDictionary(contentsOfFile: "macOS/Info.plist")!["CFBundleShortVersionString"] as! String))
-        print("PASS project and latest release URLs", ProjectLinks.version)
+        print("PASS project URL, manual and opt-in update controls", ProjectLinks.version)
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         app.finishLaunching()
@@ -152,7 +160,7 @@ import MetalKit
         precondition(owner.sizes[1].state == .on && owner.modeItem.state == .off)
         print("PASS defaults, invalid role, two-way menu bindings and reloading all settings")
         let renderer = try InkRenderer()
-        let panel = DashboardWindow(settings: settings, renderer: renderer)
+        let panel = DashboardWindow(settings: settings, renderer: renderer, updates: updates)
         let window = panel.window
         precondition(window.title == "Purrsor 控制面板")
         let stage = panel.stage

@@ -17,6 +17,7 @@ final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let audio: CatioAudio
     private var pendingPreviewSofter: Bool?
     private var dashboard: DashboardWindow?
+    @MainActor private lazy var updates = Updates()
     private var enabled: Bool { settings.enabled }
     private var suspension=WorkspaceSuspension()
     private var suspended:Bool { suspension.suspended }
@@ -127,6 +128,8 @@ final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateProtectedUI()
         startMonitoring()
         if CommandLine.arguments.contains("--check") { check(); return }
+        updates.language = { [weak self] in self?.settings.language ?? .english }
+        updates.start()
         if let appIcon=NSImage(named:"CatStatus") {
             appIcon.size=NSSize(width:26,height:26)
             status.button?.image=appIcon
@@ -235,8 +238,8 @@ final class CursorDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    @objc private func openDashboard() {
-        if dashboard == nil { dashboard=DashboardWindow(settings:settings, renderer:overlay.renderer) }
+    @MainActor @objc private func openDashboard() {
+        if dashboard == nil { dashboard=DashboardWindow(settings:settings, renderer:overlay.renderer, updates:updates) }
         dashboard?.show()
     }
 

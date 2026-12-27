@@ -18,7 +18,7 @@ Purrsor is a menu bar app for Macs running macOS 14 or later with Metal support.
 2. Launch Purrsor from Applications. Click the cat in the menu bar and choose **Open Dashboard…**.
 3. Pick a cat. Aim with the center of the yarn ball. To bring back the usual pointer, choose **Pause and Restore Cursor** or **Quit and Restore Cursor** in the menu.
 
-To update, choose **Get Updates ↗** at the bottom of the dashboard. Download the DMG from the latest release, quit Purrsor from the menu bar, and replace the app in Applications. Open Purrsor again. Your settings stay on this Mac. **About** opens the project on GitHub.
+**Updates** · Select **Auto-check** to check once a day, or choose **Check for Updates…** at any time. When an update is available, choose **Install and Relaunch** to download it, verify it and reopen Purrsor with your settings. Choose **Later** to keep using the app without downloading anything. **About** opens the project on GitHub.
 
 English is the default. To switch to Simplified Chinese, select **简体中文** under **Language** at the bottom of the dashboard. The change takes effect immediately and stays on this Mac.
 
@@ -41,13 +41,13 @@ Preview 17 actions, pick one of four sizes, or adjust the sound. Turn on **Keep 
 ## How it works
 
 - Swift and Metal draw the cat in real time. The overlay passes clicks through to the app underneath.
-- Purrsor reads pointer position, button state, scrolling, and system output volume when available. Near the Dock or during a pointer conflict, it checks which app owns the window under the pointer. It does not save window titles or screen contents. Preferences stay on the Mac. The app works offline.
+- Purrsor reads pointer position, button state, scrolling, and system output volume when available. Near the Dock or during a pointer conflict, it checks which app owns the window under the pointer. It does not save window titles or screen contents. Preferences stay on the Mac. Cursor and sound features work offline. Update checks fetch a signed feed from GitHub. They do not send your cat, pointer activity, preferences, or a system profile.
 - Cursor replacement uses a private WindowServer interface. In the Dock area, or when a file dialog keeps the system pointer visible, the cat moves aside and the yarn ball disappears. Purrsor automatically tries to restore the ball when you leave. Some protected system dialogs may hide the cat.
 - The v1.0 DMG includes 14 sound effects from the [Cat cursor web demo](https://cat-cursor-xi.vercel.app/#play). You’ll hear six different meows, seven action sounds, and a soft sound when your cat falls asleep. It fades out on waking or after 14 seconds. The recordings are separate from the GPL license for Purrsor’s code. A default build from source uses synthesized sounds.
 
 ## Build from source
 
-With Xcode and its Swift toolchain installed, run the following commands for a native build.
+The first build downloads [Sparkle](https://sparkle-project.org/) 2.11.1 and verifies the pinned SHA-256 checksum. The updater uses the Purrsor release feed and public key. Forks should set their own update URL, bundle identifier and public key before distributing a build. With Xcode installed, run the following commands for a native build.
 
 ```sh
 git clone https://github.com/Cicidz/Purrsor.git

@@ -12,9 +12,13 @@ if [[ "${1:-}" == test ]]; then
     Local/Build/Verify
     exit
 fi
-swiftc "${flags[@]}" -O "${shared[@]}" "${sources[@]}" -o Local/Build/Purrsor
+source macOS/sparkle.sh
+swiftc "${flags[@]}" "${sparkleFlags[@]}" -O "${shared[@]}" "${sources[@]}" -o Local/Build/Purrsor
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp macOS/Resources/Sleep.wav "$app/Contents/Resources/Sleep.wav"
+mkdir -p "$app/Contents/Frameworks"
+ditto "$sparkle/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
+cp "$sparkle/LICENSE" "$app/Contents/Resources/Sparkle-LICENSE.txt"
 cp macOS/Info.plist "$app/Contents/"
 cp Local/Build/Purrsor "$app/Contents/MacOS/"
 if [[ -f docs/Cat.png ]]; then
